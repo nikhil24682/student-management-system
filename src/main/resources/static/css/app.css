@@ -42,6 +42,10 @@
 
 /* ── Dark theme ────────────────────────────────────────────── */
 [data-theme="dark"] {
+  --clr-primary:      #6ea8fe;
+  --clr-primary-hover:#9ec5fe;
+  --clr-success:      #75e0b1;
+  --clr-danger:       #ff8f9b;
   --clr-bg:           #0f1117;
   --clr-surface:      #1a1d27;
   --clr-surface-2:    #22263a;
@@ -67,10 +71,22 @@ body {
   color: var(--clr-text);
   --bs-body-bg: var(--clr-bg);
   --bs-body-color: var(--clr-text);
+  --bs-emphasis-color: var(--clr-text);
   --bs-secondary-color: var(--clr-text-muted);
+  --bs-tertiary-color: var(--clr-text-muted);
+  --bs-secondary-bg: var(--clr-surface-2);
+  --bs-tertiary-bg: var(--clr-surface);
   --bs-border-color: var(--clr-border);
+  --bs-heading-color: var(--clr-text);
   --bs-link-color: var(--clr-primary);
   --bs-link-hover-color: var(--clr-primary-hover);
+  --bs-form-invalid-color: var(--clr-danger-text);
+  --bs-form-invalid-border-color: var(--clr-danger-text);
+  --bs-form-valid-color: var(--clr-success-text);
+  --bs-form-valid-border-color: var(--clr-success-text);
+  --bs-code-color: var(--clr-danger-text);
+  --bs-highlight-color: var(--clr-text);
+  --bs-highlight-bg: var(--clr-primary-light);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   transition: background .2s, color .2s;
 }
@@ -414,8 +430,22 @@ select:focus-visible {
 }
 
 .table-card .table {
+  --bs-table-color: var(--clr-text);
+  --bs-table-bg: var(--clr-surface);
+  --bs-table-border-color: var(--clr-border);
+  --bs-table-striped-color: var(--clr-text);
+  --bs-table-striped-bg: var(--clr-surface-2);
+  --bs-table-active-color: var(--clr-text);
+  --bs-table-active-bg: var(--clr-surface-2);
+  --bs-table-hover-color: var(--clr-text);
+  --bs-table-hover-bg: var(--clr-surface-2);
   margin: 0;
   color: var(--clr-text);
+}
+
+.table-card .table > tbody > tr > * {
+  color: var(--clr-text);
+  background-color: var(--clr-surface);
 }
 
 .table-card .table thead th {
@@ -439,7 +469,10 @@ select:focus-visible {
 
 .table-card .table tbody tr:last-child td { border-bottom: none; }
 
-.table-card .table tbody tr:hover { background: var(--clr-surface-2); }
+.table-card .table tbody tr:hover > * {
+  color: var(--clr-text);
+  background-color: var(--clr-surface-2);
+}
 
 /* ── Status badge ──────────────────────────────────────────── */
 .badge-status {
@@ -464,6 +497,35 @@ select:focus-visible {
 
 [data-theme="dark"] .badge-active   { background: #052e16; color: #6ee7b7; }
 [data-theme="dark"] .badge-inactive { background: #450a0a; color: #fca5a5; }
+
+[data-theme="dark"] .alert-success {
+  --bs-alert-color: #75e0b1;
+  --bs-alert-bg: #052e16;
+  --bs-alert-border-color: #146c43;
+}
+
+[data-theme="dark"] .alert-danger {
+  --bs-alert-color: #ff8f9b;
+  --bs-alert-bg: #450a0a;
+  --bs-alert-border-color: #7f1d1d;
+}
+
+[data-theme="dark"] .alert-warning {
+  --bs-alert-color: #ffd166;
+  --bs-alert-bg: #422006;
+  --bs-alert-border-color: #713f12;
+}
+
+[data-theme="dark"] .alert-info {
+  --bs-alert-color: #8edcf0;
+  --bs-alert-bg: #082f49;
+  --bs-alert-border-color: #0c4a6e;
+}
+
+[data-theme="dark"] .text-primary { color: var(--clr-primary-text) !important; }
+[data-theme="dark"] .text-success { color: var(--clr-success-text) !important; }
+[data-theme="dark"] .text-danger { color: var(--clr-danger-text) !important; }
+[data-theme="dark"] .text-secondary { color: var(--clr-text-muted) !important; }
 
 /* ── Toolbar (search + actions row) ───────────────────────── */
 .table-toolbar {

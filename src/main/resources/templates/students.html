@@ -28,7 +28,7 @@
                  placeholder="Search by name…">
           <button type="submit" class="btn btn-primary btn-sm">Search</button>
         </form>
-        <a sec:authorize="hasRole('ADMIN')"
+        <a sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
            th:href="@{/students/add}" class="btn btn-success btn-sm">+ Add Student</a>
       </div>
 
@@ -36,7 +36,7 @@
         <table class="table" aria-label="Student list">
           <thead>
             <tr>
-              <th scope="col">ID</th>
+              <th scope="col">Student number</th>
               <th scope="col">Name</th>
               <th scope="col">Email</th>
               <th scope="col">Phone</th>
@@ -57,7 +57,7 @@
               </td>
             </tr>
             <tr th:each="student : ${students}">
-              <td th:text="${student.id}"></td>
+              <td th:text="${student.studentNumber != null ? student.studentNumber : 'Not assigned'}"></td>
               <td th:text="${student.name}"></td>
               <td th:text="${student.email}"></td>
               <td th:text="${student.phone}"></td>
@@ -69,6 +69,8 @@
                       class="badge-status" th:text="${student.status}"></span>
               </td>
               <td>
+                <a th:href="@{/students/{id}/enrollments(id=${student.id})}"
+                   class="btn btn-outline-primary btn-sm">Enrollments</a>
                 <th:block sec:authorize="hasRole('ADMIN')">
                   <a th:href="@{/students/edit/{id}(id=${student.id})}"
                      class="btn btn-warning btn-sm">Edit</a>
@@ -77,6 +79,10 @@
                         data-confirm="Delete this student?">
                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                   </form>
+                </th:block>
+                <th:block sec:authorize="hasRole('REGISTRAR')">
+                  <a th:href="@{/students/edit/{id}(id=${student.id})}"
+                     class="btn btn-warning btn-sm">Edit</a>
                 </th:block>
               </td>
             </tr>

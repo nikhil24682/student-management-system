@@ -1,6 +1,6 @@
 # Student Lifecycle Management — Implementation Plan
 
-> **Status:** Proposed; no lifecycle capabilities in this plan should be treated as implemented.
+> **Status:** In progress. Part 2 catalog/enrollment code and role workflows are present in the checkout, but automated verification and target-database readiness gates remain open.
 >
 > **Goal:** Evolve the current student CRUD feature into a reliable student registry that can track a student's institution-approved lifecycle without losing existing records or mixing a person's identity with term-specific enrollment.
 
@@ -12,16 +12,32 @@ This plan follows the **Student lifecycle and profile** specification in [06-fea
 
 ## Current starting point
 
-The current [`Student`](../src/main/java/com/studentmanagement/entity/Student.java) entity stores name, email, phone, gender, free-text course, address, date of birth, admission date, and a free-text status. Browser and REST CRUD operate on this entity. There is no student number, enrollment relationship, lifecycle history, guardian/contact model, document model, admissions workflow, or versioned database migration in the current implementation.
+At the start of lifecycle work, [`Student`](../../src/main/java/com/studentmanagement/entity/Student.java) stored name, email, phone, gender, free-text course, address, date of birth, admission date, and a free-text status, with no student number or enrollment relationship. Part 2 has since added program/period enrollment, and Part 3 adds generated student numbers; lifecycle history, guardian/contact data, documents, and admissions workflows remain future work. See the [current database structure](../documentation/database-structure.md) and [implementation tracker](../documentation/project-structure-tracker.md) for the maintained AS-IS map.
 
 The existing student and account records are valuable data. Preserve current workflows during migration and avoid dropping or silently rewriting fields. The initial baseline had a public API and disabled browser CSRF; Part 0 now applies an interim authenticated role policy and CSRF protection. The institution-specific permission model and target-database readiness checks remain open before adding new sensitive profile data or lifecycle actions.
 
 ## Progress for Parts 0 and 1
 
-- **Part 0 — code changes:** Implemented an interim authenticated/read-only USER and ADMIN-write policy, enabled CSRF, removed GET deletion and the test error route, added API DTOs and safe missing-record/error responses, and removed hard-coded datasource/bootstrap credentials.
-- **Part 0 — operational exit gate:** Pending review of the interim permission policy and execution of backup/restore against the actual target database. No production or institution database was available to inspect or approve.
+- **Part 0 — code changes:** Implemented authenticated access, CSRF, safe API DTOs/errors, non-GET deletion, and environment-driven credentials. The initial ADMIN-write policy was subsequently replaced by the approved initial ADMIN/REGISTRAR/USER policy in D-019.
+- **Part 0 — operational exit gate:** The initial role policy is approved. The current local Compose database was inventoried and its pre-V3 backup restored successfully in a disposable schema. No separate production or institution database was available to inspect.
 - **Part 1 — code and runbook:** Flyway migrations, a non-mutating inventory query, and migration/backup/recovery instructions are in place. Fresh-schema migration, synthetic legacy baseline/upgrade with data retention, inventory queries, and backup restoration into a separate test schema have passed in isolated MySQL 8.4 containers.
-- **Part 1 — target-data exit gate:** Pending an operator/data owner running and reviewing the inventory and verified backup against the target database. The repository does not contain production student data.
+- **Part 1 — target-data exit gate:** The local Compose volume inventory found zero students and two users, and backup restoration was verified. Any separate production/institution database still needs its own operator-reviewed inventory and backup.
+
+## Part 2 progress
+
+- The project owner approved a college/university-first academic model using programs and academic periods (year/term), with no subject-level enrollment in this increment.
+- The project owner reported that there are no existing student records to map and approved at most one enrollment per student per academic period.
+- V3, the `Program`, `AcademicPeriod`, and `Enrollment` entities/repositories, catalog/account/enrollment services and pages, and ADMIN/REGISTRAR permission changes have been added to the working tree.
+- Student profiles and enrollments are separate operations. `Student.course` remains unchanged; no automatic mapping or enrollment backfill is performed.
+- The agreed Part 2 increment is implemented and verified locally: all 21 Maven tests pass in a container, V3 applied to the local Compose database, Hibernate schema validation passed, and the pre-migration backup was restore-tested. This does not certify another deployment database.
+
+## Part 3 progress
+
+- The project owner approved student numbers derived from the admission date's year, with a Registrar-entered branch code and a separate counter for each year/branch pair (for example, `2026CS01`).
+- V4 adds nullable legacy-compatible number/code fields, a unique student-number constraint, and a transactional per-year/branch counter. The service generates numbers; profile edits cannot change assigned numbers or branch codes.
+- ADMIN and REGISTRAR can assign a number to a new profile or to a legacy profile that does not yet have one. The browser form displays assigned numbers, and the REST response returns both `studentNumber` and `branchCode`.
+- Branch-code syntax is currently a simple implementation default: 2–8 alphanumeric characters, stored uppercase. The suffix has at least two digits and grows beyond 99 without a cap.
+- Verification passed: all 30 Maven tests passed against an isolated MySQL database; the local Compose database was backed up and restore-tested before V4, V4 applied, Hibernate schema validation passed, and the login endpoint returned HTTP 200. This does not certify any other deployment database.
 
 ## Product boundary
 
@@ -47,10 +63,10 @@ Record answers in [13-decisions-and-open-questions](./student_management_future_
 
 | Decision | Needed for |
 |---|---|
-| Institution type and initial academic model (school, college/university, or both) | Academic catalog and enrollment structure |
-| Student-number format, when assigned, and uniqueness scope | Student creation, imports, and duplicate detection |
+| Institution type and initial academic model (school, college/university, or both) | Resolved for the first increment: college/university, program, and academic year/term; school-specific support remains future work |
+| Student-number format, when assigned, and uniqueness scope | Resolved in D-020: admission-date year + Registrar-entered branch code + counter scoped by year and branch |
 | Allowed student lifecycle states and transitions, including withdrawal, transfer, completion, and re-admission | Lifecycle workflow and history |
-| Whether multiple simultaneous enrollments are allowed | Enrollment cardinality and validation |
+| Whether multiple simultaneous enrollments are allowed | Resolved: at most one enrollment per student per academic period |
 | Whether enrollment has its own lifecycle distinct from student lifecycle | Status ownership and reporting |
 | Required profile, contact, and guardian fields; whether contacts can be shared | Profile and guardian forms |
 | Which fields are sensitive and which roles may view/change them | Authorization and audit coverage |
@@ -115,8 +131,10 @@ Each part should be a separately reviewable pull request or implementation miles
 **Exit criteria**
 
 - New enrollments can only reference valid, active catalog values.
-- Existing student records remain accessible and their academic associations are reconciled.
+- Existing student records remain accessible and their academic associations are reconciled. The project owner reports no existing student records; verify the target database before relying on this for rollout.
 - Historical enrollment retains its academic context if catalog records later become inactive.
+- Focused service, security, migration, and UI tests pass.
+- The applicable database is inventoried and protected by a verified backup before applying V3.
 
 ### Part 3 — Student registry and profile
 
@@ -125,6 +143,7 @@ Each part should be a separately reviewable pull request or implementation miles
 **Work**
 
 - Add the approved student number and enforce its uniqueness in the agreed scope at the database and service boundaries.
+- Generate numbers from the admission-date year and normalized branch code using a concurrency-safe per-year/branch counter. Keep assigned values immutable and avoid destructive legacy backfills.
 - Keep stable identity/profile fields separate from enrollment-specific data.
 - Define which existing profile fields remain required, become optional, or need normalization; do not make unsupported assumptions about email uniqueness, gender values, phone formats, or date rules.
 - Update browser forms, service operations, and API DTOs/contracts consistently; avoid exposing persistence entities as new public contract fields.
@@ -256,4 +275,4 @@ If the institution does not yet have approved rules for a later part, ship the c
 - [Data model strategy](./student_management_future_plan/05-data-model-strategy.md)
 - [Phased implementation roadmap](./student_management_future_plan/11-implementation-roadmap.md)
 - [Decision log and open questions](./student_management_future_plan/13-decisions-and-open-questions.md)
-- [Current system analysis](./system-analysis.md)
+- [Current system analysis](./system-analysis-and-roadmap.md)

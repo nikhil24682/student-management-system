@@ -7,7 +7,13 @@ Flyway owns schema creation and changes. Hibernate is set to `ddl-auto=validate`
 - A fresh, empty database applies all migrations under `src/main/resources/db/migration`.
 - An existing non-empty database without Flyway history is automatically baselined at version `1`. `V1__initial_schema.sql` is skipped for that database, then later migrations are applied.
 - `V2__enforce_unique_usernames.sql` requires every existing username to be non-empty and unique under the database collation. The migration intentionally fails rather than deleting, merging, or silently rewriting conflicting accounts.
+- `V3__add_programs_periods_and_enrollments.sql` adds the academic catalogs and enrollment table without changing existing student rows or mapping `Student.course`. It adds foreign keys to students, programs, and academic periods.
+- `V4__add_student_numbers.sql` adds nullable legacy-compatible student number and branch code columns, a unique constraint, and the per-year/branch sequence table. It does not backfill or change existing student records.
 - Back up the database and review the inventory report before starting the updated application against an existing database. The application starts Flyway before Hibernate validation.
+
+## Current local Compose verification
+
+On 2026-11-29, the pre-V3 inventory of the existing local MySQL 8.4 volume found zero students and two users; its dump was restore-tested at that time. The pre-V4 inventory found zero students and three users. A fresh pre-V4 dump was restored into a separate disposable schema with matching V3, student, and user counts. Starting the rebuilt app then applied V4 and passed Hibernate schema validation; the database reports V1–V4 and still has zero students/three users. This is a local-development verification only; repeat the inventory and backup/restore procedure for any other database.
 
 The initial schema migration describes the current `students` and `users` tables. Treat it as the version-1 baseline; do not edit it after it has been applied. Add new schema changes as additional, forward-only versioned migrations.
 
@@ -24,7 +30,7 @@ Get-Content .\infra\database\student-data-inventory.sql -Raw |
   docker compose --env-file infra/.env -f infra/compose.yaml exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --user=root "$MYSQL_DATABASE"'
 ```
 
-Review the report with the database/data owner. Resolve blank or duplicate usernames through an approved account-management process before the migration; do not delete or merge users automatically. Review the distinct course values as an input to the later academic-catalog mapping work. Student field anomalies should be documented for their owners rather than guessed during this foundation migration.
+Review the report with the database/data owner. Resolve blank or duplicate usernames through an approved account-management process before the migration; do not delete or merge users automatically. Review the distinct course values as an input to any later academic-catalog mapping work. Student field anomalies should be documented for their owners rather than guessed during this foundation migration. Although V3 and V4 are additive, verify the target schema and a restorable backup before applying them.
 
 ## Backup and recovery
 

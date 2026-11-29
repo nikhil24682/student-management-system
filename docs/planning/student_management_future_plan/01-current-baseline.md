@@ -39,18 +39,18 @@ The browser UI and JSON API use the same service, repository, JPA entity and MyS
 |---|---|
 | Login/logout | Implemented |
 | Student create/edit | Implemented |
-| Student mutation authorization | Interim `ADMIN`-write / authenticated-read policy |
-| API authentication | Required for all API routes; ADMIN required for writes |
+| Student mutation authorization | USER read-only; ADMIN/REGISTRAR create and update profiles/add enrollments; ADMIN delete |
+| API authentication | Required for all API routes; ADMIN/REGISTRAR profile writes; ADMIN delete |
 | CSRF | Enabled for session-authenticated browser and API mutations |
 | Student list | Implemented, fixed page size of five |
 | Student delete in browser | POST with CSRF protection |
 | Student name search | Implemented, with a documented pagination/view-model limitation |
 | Dashboard counts | Total, Active and Inactive student counts |
 | Student REST CRUD/search | Implemented with request/response DTOs; authenticated, CSRF protected for writes, and unpaginated |
-| User roles | Seeded `ADMIN` and `USER`; role-specific student permissions are not effectively applied to current routes |
-| Account administration / registration / password reset | Not found in reviewed repository |
+| User roles | Bootstrap seeds ADMIN and optional USER; ADMIN can create USER/REGISTRAR and disable non-ADMIN accounts |
+| Account administration | ADMIN account creation and non-ADMIN enable/disable UI added; registration and password reset remain unavailable |
 | Admissions workflow | Not found |
-| Courses as managed entities / enrollment relationships | Not found; course is currently a student field |
+| Programs, periods, and enrollment relationships | Added in V3/code; `Student.course` remains unchanged and is not backfilled. Target DB verification is pending. |
 | Attendance, examinations, grades | Not found |
 | Fees and payments | Not found |
 | Faculty/staff management | Not found |
@@ -94,7 +94,7 @@ There are no student-to-course, student-to-guardian, student-to-academic-year or
 ## 6. Current security and operational risks
 
 - Remaining security and operational considerations:
-- Student routes use a minimal interim policy: authenticated users can read, only ADMIN can manage student records. The full institution role matrix remains undecided.
+- Student routes use the approved initial policy: authenticated users can read; ADMIN/REGISTRAR can create/update profiles and add enrollments; ADMIN alone can delete or manage catalogs/accounts. The full institution permission/data-scope model remains undecided.
 - New accounts and datasource credentials are configured through environment variables; older seeded credentials in existing databases must still be rotated by an operator.
 - Missing student records are mapped to safe 404 responses; REST validation/not-found/conflict errors use Problem Details.
 - Flyway migrations are enabled with a baseline for existing databases; an inventory and backup/restore review must still be run against the target database before upgrade.

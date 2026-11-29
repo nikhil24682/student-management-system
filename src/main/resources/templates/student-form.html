@@ -18,6 +18,7 @@
 
       <form th:action="@{/students/save}" th:object="${student}" method="post">
         <input type="hidden" th:field="*{id}">
+        <input type="hidden" th:if="${student.id != null}" th:field="*{studentNumber}">
 
         <fieldset class="form-section">
           <legend>Personal information</legend>
@@ -89,6 +90,34 @@
               <option value="Inactive">Inactive</option>
             </select>
             <div id="status-error" class="invalid-feedback" th:if="${#fields.hasErrors('status')}" th:errors="*{status}"></div>
+          </div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-sm-6">
+            <label for="branchCode" class="form-label">
+              Branch code <span aria-hidden="true" class="text-danger">*</span>
+            </label>
+            <input id="branchCode" type="text" th:field="*{branchCode}" required
+                   maxlength="8" pattern="[A-Za-z0-9]{2,8}" autocomplete="off"
+                   class="form-control text-uppercase"
+                   th:readonly="${student.studentNumber != null}"
+                   th:classappend="${#fields.hasErrors('branchCode')} ? ' is-invalid'"
+                   th:attr="aria-invalid=${#fields.hasErrors('branchCode')}, aria-describedby=${#fields.hasErrors('branchCode')} ? 'branchCode-error' : 'branchCode-help'">
+            <div id="branchCode-error" class="invalid-feedback"
+                 th:if="${#fields.hasErrors('branchCode')}" th:errors="*{branchCode}"></div>
+            <div id="branchCode-help" class="form-text">
+              <span th:if="${student.studentNumber == null}">
+                Enter 2–8 letters or numbers. This code is locked after assigning the student number.
+              </span>
+              <span th:if="${student.studentNumber != null}">
+                Branch code cannot be changed after assigning the student number.
+              </span>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6" th:if="${student.studentNumber != null}">
+            <label class="form-label">Assigned student number</label>
+            <p class="form-control-plaintext fw-semibold"
+               th:text="${student.studentNumber}"></p>
           </div>
         </div>
         </fieldset>

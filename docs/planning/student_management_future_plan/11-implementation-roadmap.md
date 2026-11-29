@@ -27,7 +27,7 @@
 
 ## Phase 1 — Security and stabilization
 
-**Repository implementation update (2026-11-26):** The current checkout now requires authentication for the student API, applies an interim ADMIN-write/USER-read policy, enables CSRF, removes browser deletion through GET and the deliberate error route, returns DTOs and safe not-found errors, and uses environment-driven bootstrap credentials. Focused MVC/security tests cover the main access boundaries. This does not constitute approval of the institution's final authorization model or an external API authentication strategy.
+**Repository implementation update:** The original stabilization work requires authentication for the student API, enables CSRF, removes browser deletion through GET and the deliberate error route, returns DTOs and safe not-found errors, and uses environment-driven bootstrap credentials. The initial ADMIN-write policy was later superseded by approved decision D-019: USER is read-only, ADMIN/REGISTRAR may create or update student profiles and add enrollments, and ADMIN alone may delete students or manage catalogs/accounts. All 21 current tests pass, including lifecycle role and template checks. This does not constitute approval of a complete institution permission/data-scope model or an external API authentication strategy.
 
 **Work**
 - Secure API routes.

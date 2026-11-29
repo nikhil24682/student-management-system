@@ -1,6 +1,6 @@
 # Development and local setup
 
-This guide describes running the current application from a local checkout. It does not describe a production deployment; see the security and roadmap sections in [System analysis](./system-analysis.md) before exposing the application to a network.
+This guide describes running the current application from a local checkout. It does not describe a production deployment; see the security and roadmap sections in [System analysis](./planning/system-analysis-and-roadmap.md) before exposing the application to a network. The current component map and database structure are in [Current system documentation](./documentation/README.md).
 
 ## Prerequisites
 
@@ -58,7 +58,7 @@ $env:APP_BOOTSTRAP_ADMIN_PASSWORD = "choose-a-strong-password"
 
 The bootstrap username/password are used only when the `users` table is empty. Optionally set both `APP_BOOTSTRAP_USER_USERNAME` and `APP_BOOTSTRAP_USER_PASSWORD` to create a read-only account on first startup. Never commit real credentials.
 
-For an existing database, run the read-only inventory and take/verify a backup before starting the new version. Follow [Database migrations and legacy-data readiness](./database-migration-and-inventory.md). Flyway baselines a non-empty legacy schema at version 1 and then applies later migrations; the initial version creates tables only on a fresh database.
+For an existing database, run the read-only inventory and take/verify a backup before starting the new version. Follow [Database migrations and legacy-data readiness](./documentation/database-migration-and-inventory.md). Flyway baselines a non-empty legacy schema at version 1 and then applies later migrations; the initial version creates tables only on a fresh database.
 
 ## Run the application
 
@@ -121,7 +121,7 @@ The test suite includes a Spring application context-load test and focused MVC/s
 2. Keep web/API behavior and validation consistent. Both interfaces currently bind to `Student`; any future API contract change should consider introducing request/response DTOs rather than exposing persistence entities.
 3. Run focused tests during development, then `./mvnw test` and `./mvnw clean package` before proposing a change.
 4. For security-sensitive changes, test unauthenticated, authenticated, role-specific, and CSRF-protected access paths.
-5. Update [System analysis](./system-analysis.md) when implementation facts, routes, data fields, or security behavior change.
+5. Update the current-state [documentation tracker](./documentation/project-structure-tracker.md), [database structure](./documentation/database-structure.md), and [architecture/flows](./documentation/architecture-and-flows.md) when their respective facts change. Keep proposals in [planning](./planning/README.md).
 
 ## Troubleshooting
 

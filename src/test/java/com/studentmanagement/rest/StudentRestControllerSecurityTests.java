@@ -61,11 +61,36 @@ class StudentRestControllerSecurityTests {
     }
 
     @Test
+    @WithMockUser(roles = "REGISTRAR")
+    void registrarCanCreateStudentThroughApiButCannotDelete() throws Exception {
+        when(studentService.saveStudent(any(Student.class))).thenAnswer(invocation -> {
+            Student student = invocation.getArgument(0);
+            student.setId(13);
+            student.setBranchCode("CS");
+            student.setStudentNumber("2024CS01");
+            return student;
+        });
+
+        mockMvc.perform(post("/api/students")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(validStudentJson()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(13))
+                .andExpect(jsonPath("$.studentNumber").value("2024CS01"));
+
+        mockMvc.perform(delete("/api/students/13").with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @WithMockUser(roles = "ADMIN")
     void apiWritesRequireCsrfAndReturnResponseDto() throws Exception {
         when(studentService.saveStudent(any(Student.class))).thenAnswer(invocation -> {
             Student student = invocation.getArgument(0);
             student.setId(12);
+            student.setBranchCode("CS");
+            student.setStudentNumber("2024CS01");
             return student;
         });
 
@@ -80,7 +105,8 @@ class StudentRestControllerSecurityTests {
                         .content(validStudentJson()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(12))
-                .andExpect(jsonPath("$.name").value("Jane Doe"));
+                .andExpect(jsonPath("$.name").value("Jane Doe"))
+                .andExpect(jsonPath("$.studentNumber").value("2024CS01"));
     }
 
     @Test
@@ -140,6 +166,7 @@ class StudentRestControllerSecurityTests {
                   "phone": "9876543210",
                   "gender": "Female",
                   "course": "Computer Science",
+                  "branchCode": "CS",
                   "address": "123 Main Street",
                   "dateOfBirth": "%s",
                   "admissionDate": "%s",

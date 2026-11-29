@@ -1,0 +1,188 @@
+# Application architecture and flows
+
+**Status:** current implementation only. The future modular platform and feature proposals are in [`../planning/`](../planning/).
+
+## Deployment and runtime topology
+
+```mermaid
+flowchart LR
+    Staff[Staff browser]
+    ApiClient[Authenticated API client]
+    BootstrapCDN[Bootstrap CSS CDN]
+
+    subgraph Compose["Docker Compose deployment"]
+        App["Spring Boot application<br/>Spring MVC + Spring Security<br/>Thymeleaf + JPA"]
+        MySQL[(MySQL 8.4)]
+    end
+
+    Staff -->|"HTTP :8080<br/>HTML forms and pages"| App
+    Staff -->|"CSS request"| BootstrapCDN
+    Staff -->|"local CSS / JavaScript"| App
+    ApiClient -->|"HTTP :8080<br/>JSON /api/students"| App
+    App -->|"JPA + JDBC"| MySQL
+```
+
+Compose publishes the application on host port 8080. The MySQL service is reachable by the app on the Compose network; the checked-in Compose file does not publish the database port to the host.
+
+## Component and data-flow diagram
+
+```mermaid
+flowchart TB
+    Browser[Browser]
+    Client[REST client]
+    Security[Spring Security<br/>form login / role checks / CSRF]
+    MVC["MVC controllers<br/>Student, catalog, account, enrollment"]
+    REST["REST controller<br/>StudentRestController"]
+    Views["Thymeleaf templates"]
+    Assets["Local CSS and vanilla JS"]
+    DTO["REST DTOs<br/>StudentRequest / StudentResponse"]
+    StudentService["StudentService / StudentServiceImpl"]
+    LifecycleServices["AcademicCatalogService<br/>EnrollmentService<br/>UserAccountService"]
+    StudentRepo[StudentRepository]
+    NumberSequenceRepo[StudentNumberSequenceRepository]
+    LifecycleRepos["ProgramRepository<br/>AcademicPeriodRepository<br/>EnrollmentRepository"]
+    UserDetails[CustomUserDetailsService]
+    UserRepo[UserRepository]
+    DB[(MySQL<br/>students / users / programs<br/>academic_periods / enrollments<br/>student_number_sequences)]
+
+    Browser --> Security
+    Client --> Security
+    Security --> MVC
+    Security --> REST
+    MVC -->|"view + model"| Views
+    Views --> Browser
+    Browser --> Assets
+    MVC --> StudentService
+    MVC --> LifecycleServices
+    REST --> DTO
+    DTO --> REST
+    REST --> StudentService
+    StudentService --> StudentRepo
+    StudentService --> NumberSequenceRepo
+    LifecycleServices --> StudentRepo
+    LifecycleServices --> LifecycleRepos
+    StudentRepo --> DB
+    NumberSequenceRepo --> DB
+    LifecycleRepos --> DB
+    Security --> UserDetails
+    UserDetails --> UserRepo
+    UserRepo --> DB
+```
+
+Controllers coordinate HTTP and rendering. The shared student service is the application path for MVC and REST. Repositories use Spring Data JPA; entities map to the tables described in [Database structure](./database-structure.md). REST uses explicit request/response DTOs. Login is served by MVC, while credential authentication is processed by Spring Security using `CustomUserDetailsService` and `UserRepository`.
+
+## Browser sign-in and page flow
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant Security as Spring Security
+    participant UserDetails as CustomUserDetailsService
+    participant Users as UserRepository
+    participant DB as MySQL users
+    participant MVC as MVC controller
+    participant Service as StudentService
+    participant Students as StudentRepository
+    participant View as Thymeleaf
+
+    Staff->>Security: POST /login (username, password)
+    Security->>UserDetails: loadUserByUsername
+    UserDetails->>Users: findByUsername
+    Users->>DB: SELECT user row
+    DB-->>Users: user row
+    Users-->>UserDetails: persisted User
+    UserDetails-->>Security: Spring UserDetails (hash, role, enabled)
+    Security-->>Staff: authenticated session; redirect to /dashboard
+    Staff->>Security: authenticated GET /dashboard or /students
+    Security->>MVC: authorize and dispatch
+    MVC->>Service: read counts, page, or search
+    Service->>Students: repository query
+    Students->>DB: SELECT students
+    DB-->>Students: result rows
+    Students-->>Service: result data
+    Service-->>MVC: result data
+    MVC->>View: view name + model
+    View-->>Staff: rendered HTML
+```
+
+Login credentials are never handled by a custom controller endpoint. Spring Security verifies the supplied password against the stored encoded password. The dashboard reads total and exact `Active`/`Inactive` counts from the service. Student list paging is currently fixed at five records per page.
+
+## Student mutation flow
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant Security as Spring Security
+    participant Controller as StudentController or StudentRestController
+    participant Validator as Jakarta Validation
+    participant Service as StudentService
+    participant Repository as StudentRepository
+    participant Sequence as StudentNumberSequenceRepository
+    participant DB as MySQL students
+
+    Staff->>Security: POST form /students/save or JSON POST /api/students
+    Note over Security: Authenticated; ADMIN or REGISTRAR for profile writes; CSRF required
+    Security->>Controller: authorize and dispatch
+    Controller->>Validator: validate submitted fields
+    Validator-->>Controller: binding result or validation error
+    Controller->>Service: saveStudent / updateStudent / deleteStudent
+    opt New profile or legacy profile without a number
+        Service->>Sequence: atomically increment admission-year/branch counter
+        Sequence-->>Service: next sequence
+        Service->>Repository: check whether generated number is already used
+    end
+    Service->>Repository: repository operation
+    Repository->>DB: INSERT / UPDATE / DELETE
+    DB-->>Repository: persisted result
+    Repository-->>Service: entity result
+    Service-->>Controller: operation result
+    Controller-->>Staff: redirect + HTML, or JSON DTO
+```
+
+The MVC form uses POST for mutations and browser session CSRF protection. API reads require authentication; API profile writes allow ADMIN and REGISTRAR, while deletes remain ADMIN-only. API writes are validated against `StudentRequest`; API output is mapped through `StudentResponse`. On creation, the service uses the admission-date year and normalized registrar-entered branch code to assign a unique number (for example `2026CS01`). Counters restart per year/branch, allocate under the student transaction, and have a database uniqueness constraint. Assigned numbers and branch codes are not changed by profile edits; legacy profiles without numbers can be assigned one during an authorized edit. Missing students are handled by safe browser 404 and REST Problem Details responses. Student deletion is rejected when enrollment records exist.
+
+## Catalog, account, and enrollment flows
+
+```mermaid
+flowchart LR
+    Admin[ADMIN]
+    Registrar[REGISTRAR]
+    CatalogPages[Program and academic-period pages]
+    AccountPages[Account administration page]
+    EnrollmentPage[Student enrollment page]
+    CatalogService[AcademicCatalogService]
+    AccountService[UserAccountService]
+    EnrollmentService[EnrollmentService]
+    CatalogTables[(programs / academic_periods)]
+    EnrollmentTable[(enrollments)]
+    UserTable[(users)]
+
+    Admin --> CatalogPages --> CatalogService --> CatalogTables
+    Admin --> AccountPages --> AccountService --> UserTable
+    Admin --> EnrollmentPage
+    Registrar --> EnrollmentPage --> EnrollmentService
+    EnrollmentService --> CatalogTables
+    EnrollmentService --> EnrollmentTable
+```
+
+ADMIN manages catalogs and user accounts. The account UI creates only USER or REGISTRAR accounts and cannot disable ADMIN accounts. ADMIN and REGISTRAR can add enrollments for existing students; the service requires active catalog entries and checks the student/period uniqueness rule enforced again by the database. Inactive catalog records remain available to display historical enrollments.
+
+## Main interfaces and security boundary
+
+| Interface | Current behavior | Main implementation |
+|---|---|---|
+| Login | `GET /login`; Spring Security handles login POST and logout POST | `LoginController`, `SecurityConfig`, `CustomUserDetailsService` |
+| Dashboard | `GET /dashboard`, totals by student count and exact status string | `LoginController` → `StudentService` |
+| Student pages | `/students`, `/students/add`, `/students/edit/{id}`, `/students/save`, `/students/delete/{id}`, `/students/search` | `StudentController` → `StudentService`; ADMIN and REGISTRAR may create/edit, ADMIN alone may delete |
+| Enrollment page | `/students/{id}/enrollments` | `EnrollmentController` → `EnrollmentService` and active catalog lookups |
+| Academic catalogs | `/admin/programs`, `/admin/academic-periods` | `AcademicCatalogController` → `AcademicCatalogService`; ADMIN only |
+| Account administration | `/admin/accounts` | `UserAccountController` → `UserAccountService`; ADMIN only |
+| Student API | `/api/students` CRUD and `/api/students/search?name=...` | `StudentRestController` → DTOs → service → repository |
+| Static/browser assets | Bootstrap from jsDelivr; app CSS and JavaScript from `/css/**` and `/js/**` | `src/main/resources/static/` and Thymeleaf templates |
+
+Routes other than login and configured static assets require authentication. USER is read-only. ADMIN and REGISTRAR may create/update student profiles and add enrollments; only ADMIN may delete students or manage catalogs/accounts. API reads are available to authenticated roles; API profile writes allow ADMIN and REGISTRAR, while API deletes require ADMIN. Session-authenticated mutations require CSRF tokens. These are the currently approved initial permissions, not a complete institutional authorization model.
+
+## Where to make changes
+
+Use the [project structure and implementation tracker](./project-structure-tracker.md) for ownership, source paths, test locations, and documentation updates. Keep the existing single Spring Boot deployment unless an explicitly approved architecture decision changes it.
+

@@ -86,7 +86,7 @@
       </svg>
       Students
     </a>
-    <a sec:authorize="hasRole('ADMIN')"
+    <a sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
        th:href="@{/students/add}"
        th:classappend="${activePage == 'add-student'} ? ' active'"
        th:attr="aria-current=${activePage == 'add-student'} ? 'page' : null">
@@ -95,6 +95,18 @@
       </svg>
       Add Student
     </a>
+    <a sec:authorize="hasRole('ADMIN')"
+       th:href="@{/admin/accounts}"
+       th:classappend="${activePage == 'accounts'} ? ' active'"
+       th:attr="aria-current=${activePage == 'accounts'} ? 'page' : null">Accounts</a>
+    <a sec:authorize="hasRole('ADMIN')"
+       th:href="@{/admin/programs}"
+       th:classappend="${activePage == 'programs'} ? ' active'"
+       th:attr="aria-current=${activePage == 'programs'} ? 'page' : null">Programs</a>
+    <a sec:authorize="hasRole('ADMIN')"
+       th:href="@{/admin/academic-periods}"
+       th:classappend="${activePage == 'academic-periods'} ? ' active'"
+       th:attr="aria-current=${activePage == 'academic-periods'} ? 'page' : null">Academic Periods</a>
   </div>
 
   <div class="sidebar-footer">

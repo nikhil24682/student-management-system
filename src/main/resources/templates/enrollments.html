@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Student Enrollments')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Enrollments</h1>
+      <p>
+        Student: <strong th:text="${studentName}"></strong>
+        <span class="text-muted"
+              th:text="${studentNumber != null ? studentNumber : 'Student number not assigned'}"></span>
+      </p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+
+    <section class="table-card mb-4" aria-labelledby="enrollment-list-heading">
+      <div class="table-toolbar">
+        <h2 id="enrollment-list-heading">Enrollment history</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Student enrollment history">
+          <thead>
+            <tr><th scope="col">Program code</th><th scope="col">Program</th>
+              <th scope="col">Academic period</th><th scope="col">Enrolled on</th></tr>
+          </thead>
+          <tbody>
+            <tr th:each="enrollment : ${enrollments}">
+              <td th:text="${enrollment.programCode}"></td>
+              <td th:text="${enrollment.programName}"></td>
+              <td th:text="${enrollment.academicPeriodName}"></td>
+              <td th:text="${enrollment.enrolledOn}"></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(enrollments)}">
+              <td colspan="4" class="text-center text-muted py-4">
+                This student has no enrollments yet.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
+             class="form-card student-form-card" aria-labelledby="add-enrollment-heading">
+      <h2 id="add-enrollment-heading" class="h5 mb-3">Add enrollment</h2>
+      <div class="alert alert-info" role="note"
+           th:if="${#lists.isEmpty(programs) or #lists.isEmpty(academicPeriods)}">
+        An administrator must add an active program and academic period before enrollment.
+      </div>
+      <form th:if="${!#lists.isEmpty(programs) and !#lists.isEmpty(academicPeriods)}"
+            th:action="@{/students/{id}/enrollments(id=${studentId})}"
+            th:object="${enrollmentForm}" method="post">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label for="programId" class="form-label">Program</label>
+            <select id="programId" th:field="*{programId}" class="form-select" required
+                    th:classappend="${#fields.hasErrors('programId')} ? ' is-invalid'">
+              <option value="">Select a program</option>
+              <option th:each="program : ${programs}" th:value="${program.id}"
+                      th:text="${program.code + ' — ' + program.name}"></option>
+            </select>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('programId')}"
+                 th:errors="*{programId}"></div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="academicPeriodId" class="form-label">Academic period</label>
+            <select id="academicPeriodId" th:field="*{academicPeriodId}"
+                    class="form-select" required
+                    th:classappend="${#fields.hasErrors('academicPeriodId')} ? ' is-invalid'">
+              <option value="">Select an academic period</option>
+              <option th:each="period : ${academicPeriods}" th:value="${period.id}"
+                      th:text="${period.name}"></option>
+            </select>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('academicPeriodId')}"
+                 th:errors="*{academicPeriodId}"></div>
+          </div>
+        </div>
+        <div class="text-danger my-3" role="alert"
+             th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+        <button type="submit" class="btn btn-primary mt-3">Add enrollment</button>
+      </form>
+    </section>
+
+    <p class="mt-3"><a th:href="@{/students}">Back to students</a></p>
+  </main>
+</div>
+</body>
+</html>

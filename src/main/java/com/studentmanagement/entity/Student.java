@@ -2,20 +2,24 @@ package com.studentmanagement.entity;
 
 import java.time.LocalDate;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 import org.springframework.format.annotation.DateTimeFormat;
-import jakarta.validation.constraints.NotNull;
-
 
 @Entity
-@Table(name = "students")
+@Table(name = "students", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_students_student_number", columnNames = "student_number")
+})
 public class Student {
 
     @Id
@@ -37,6 +41,14 @@ public class Student {
 
     @NotBlank(message = "Course is required")
     private String course;
+
+    @Pattern(regexp = "[A-Za-z0-9]{2,8}",
+            message = "Branch code must be 2 to 8 letters or numbers")
+    @Column(name = "branch_code", length = 8)
+    private String branchCode;
+
+    @Column(name = "student_number", length = 32)
+    private String studentNumber;
 
     @NotBlank(message = "Address is required")
     private String address;
@@ -117,6 +129,22 @@ public class Student {
 
     public void setCourse(String course) {
         this.course = course;
+    }
+
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
+    }
+
+    public String getStudentNumber() {
+        return studentNumber;
+    }
+
+    public void setStudentNumber(String studentNumber) {
+        this.studentNumber = studentNumber;
     }
 
     public String getAddress() {

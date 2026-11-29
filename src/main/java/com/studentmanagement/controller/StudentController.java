@@ -2,6 +2,7 @@ package com.studentmanagement.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.studentmanagement.service.StudentService;
@@ -59,6 +60,9 @@ public class StudentController {
     public String saveStudent(@Valid @ModelAttribute("student") Student student,
                               BindingResult result) {
 
+        if (!StringUtils.hasText(student.getBranchCode())) {
+            result.rejectValue("branchCode", "required", "Branch code is required.");
+        }
         if (result.hasErrors()) {
             return "student-form";
         }

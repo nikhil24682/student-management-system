@@ -10,10 +10,10 @@ Do not silently choose defaults for institution-specific rules.
 
 | ID | Question | Why it matters | Proposed default pending approval |
 |---|---|---|---|
-| D-001 | Is the product for schools, colleges/universities, or both? | Determines class/grade vs semester/credit model, guardian needs and exam rules | Keep core concepts configurable; confirm before academic module |
+| D-001 | Is the product for schools, colleges/universities, or both? | Determines class/grade vs semester/credit model, guardian needs and exam rules | Resolved for the initial increment: college/university; decide separately before adding school-specific workflows |
 | D-002 | Single institution, multiple campuses, or SaaS for multiple institutions? | Changes tenant and data-isolation design | Single institution first; avoid tenant complexity until confirmed |
-| D-003 | What is the student identifier format and uniqueness scope? | Required for admissions, imports and integrations | Institution-scoped immutable identifier |
-| D-004 | Can a student have multiple active programs/enrollments? | Affects enrollment model | Do not assume; confirm |
+| D-003 | What is the student identifier format and uniqueness scope? | Required for admissions, imports and integrations | Resolved for the initial increment in D-020; institution-specific expansion remains open |
+| D-004 | Can a student have multiple active programs/enrollments? | Affects enrollment model | Resolved for the initial increment: at most one enrollment per student per academic period |
 | D-005 | What are the student lifecycle states and allowed transitions? | Drives transfers, withdrawals and re-admissions | Define state machine with institution |
 | D-006 | What grading model is required? | Marks, grades, GPA/CGPA and transcripts differ | Configurable grade scale after institution confirmation |
 | D-007 | What attendance statuses and eligibility threshold apply? | Impacts reports and exam eligibility | Configurable; no hard-coded threshold |
@@ -69,6 +69,33 @@ Technical choices requiring confirmation:
 - Consequences: USER is read-only. API clients must use the application session and CSRF token; select a dedicated API authentication strategy before serving third-party clients. This does not replace a full institution role/data-scope design.
 - Owner: Project owner to confirm.
 - Affected documents/modules: `SecurityConfig`, student controllers/templates, REST DTOs, security tests, README.
+
+### D-018 — Initial institution and academic enrollment model
+- Status: Approved by the project owner in conversation.
+- Context: The first student-lifecycle increment needs a bounded academic catalog and enrollment model.
+- Decision: Start with a college/university model using programs and academic periods (academic year/term). Do not model individual subjects in this increment. Allow at most one enrollment per student per academic period.
+- Consequences: The database enforces unique `(student_id, academic_period_id)`. Programs and periods can be deactivated without deleting historical enrollments. School-specific concepts remain a future decision.
+- Owner: Project owner.
+- Affected documents/modules: V3 migration, `Program`, `AcademicPeriod`, `Enrollment`, catalog and enrollment workflows.
+
+### D-019 — Initial lifecycle roles and profile/enrollment workflow
+- Status: Approved by the project owner in conversation; supersedes the ADMIN-only student-write policy in D-017.
+- Context: The first workflow needs delegated student record operations without granting access to catalog or account administration.
+- Decision: ADMIN manages catalogs and accounts. ADMIN may create USER/REGISTRAR accounts and disable only non-ADMIN accounts. REGISTRAR may create/update student profiles and add enrollments; USER remains read-only. Create student profiles first, then add enrollments separately. Neither the account UI nor service may create or disable ADMIN accounts.
+- Consequences: Student deletion and catalog/account management remain ADMIN-only. Student deletion is blocked while enrollment records exist. Database backup and target-schema verification remain prerequisites to applying V3.
+- Owner: Project owner.
+- Affected documents/modules: `SecurityConfig`, student/catalog/account/enrollment controllers and services, templates, tests, and current-state documentation.
+
+### D-020 — Initial student-number generation
+- Status: Core format and scope approved by the project owner; branch-code syntax is an initial implementation default.
+- Date: 2026-11-29
+- Context: Student profiles need a readable unique identifier that is assigned at profile creation without assuming a fixed institution department catalog.
+- Options: Use the database key, assign an institution-wide manual number, or generate a number from admission year, a Registrar-entered branch code, and a counter.
+- Decision: Generate `YYYY{branchCode}{sequence}` using the year from the admission date, a Registrar-entered branch code, and a counter that restarts for each year/branch pair. Use at least two sequence digits (`2026CS01`) and grow the number of digits as needed. Normalize branch codes to uppercase; the initial input rule is 2–8 alphanumeric characters.
+- Rationale: The year and branch make the identifier useful to staff, while entering the branch code avoids locking the application to a university-specific department catalog. A scoped counter is straightforward to reason about and can be allocated transactionally.
+- Consequences: The service, not the user, assigns the number. A database unique constraint protects assigned numbers, and the counter is incremented atomically with student creation/legacy assignment. Once assigned, both number and branch code remain unchanged on profile edits. Existing rows remain nullable after migration; ADMIN/REGISTRAR can assign a number by editing a legacy profile. REST creates require `branchCode`; updates to already-numbered profiles may omit it.
+- Owner: Project owner (format, year source, branch source, and counter scope); implementation default (syntax, case normalization, minimum suffix width).
+- Affected documents/modules: V4 migration, `Student`, `StudentServiceImpl`, `StudentNumberSequenceRepository`, student forms/list, REST DTOs, tests, and current-state documentation.
 
 ## 4. Decision status template
 
