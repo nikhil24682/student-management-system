@@ -68,7 +68,7 @@
       sidebar.classList.add('open');
       if (overlay) {
         overlay.classList.add('open');
-        overlay.setAttribute('aria-hidden', 'true');
+        overlay.setAttribute('aria-hidden', 'false');
       }
       setExpanded(true);
       var firstLink = sidebar.querySelector('.sidebar-nav a');
@@ -146,4 +146,30 @@
       event.preventDefault();
     }
   });
+
+  /* ── Profile dropdown ── */
+  var profileBtn = document.getElementById('profileBtn');
+  var profileDropdown = document.getElementById('profileDropdown');
+
+  if (profileBtn && profileDropdown) {
+    profileBtn.addEventListener('click', function () {
+      var open = profileDropdown.classList.toggle('open');
+      profileBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!profileBtn.contains(e.target) && !profileDropdown.contains(e.target)) {
+        profileDropdown.classList.remove('open');
+        profileBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && profileDropdown.classList.contains('open')) {
+        profileDropdown.classList.remove('open');
+        profileBtn.setAttribute('aria-expanded', 'false');
+        profileBtn.focus();
+      }
+    });
+  }
 })();

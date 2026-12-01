@@ -25,7 +25,9 @@
     </svg>
   </button>
   <span class="desktop-topbar-title">Student Management System</span>
-  <button class="theme-toggle theme-toggle-top" id="themeToggleTop" type="button">
+
+  <!-- Theme toggle -->
+  <button class="theme-toggle theme-toggle-top" id="themeToggleTop" type="button" aria-label="Toggle theme">
     <svg width="14" height="14" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true" class="icon-sun">
       <path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4.22 1.78a1 1 0 011.42 1.42l-.71.7a1 1 0 11-1.41-1.41l.7-.71zM18 9a1 1 0 110 2h-1a1 1 0 110-2h1zM4.22 16.22a1 1 0 001.42 0l.7-.71a1 1 0 10-1.41-1.41l-.71.7a1 1 0 000 1.42zM3 10a1 1 0 100 2H2a1 1 0 100-2h1zm2.05-5.95a1 1 0 00-1.41 1.41l.7.71a1 1 0 001.42-1.42l-.71-.7zM10 15a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zm5.66.66a1 1 0 001.41-1.41l-.7-.71a1 1 0 10-1.42 1.42l.71.7zM10 6a4 4 0 100 8 4 4 0 000-8z"/>
     </svg>
@@ -34,6 +36,38 @@
     </svg>
     <span class="theme-label">Dark</span>
   </button>
+
+  <!-- Profile dropdown -->
+  <div class="profile-menu" id="profileMenu">
+    <button class="profile-btn" id="profileBtn" type="button"
+            aria-haspopup="true" aria-expanded="false" aria-controls="profileDropdown"
+            th:attr="aria-label='Profile: ' + ${#authentication.name}">
+      <span class="profile-avatar"
+            th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">U</span>
+    </button>
+    <div class="profile-dropdown" id="profileDropdown" role="menu" aria-labelledby="profileBtn">
+      <!-- User info header -->
+      <div class="profile-dropdown-header">
+        <div class="pd-avatar"
+             th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">U</div>
+        <div class="pd-info">
+          <span class="pd-name" sec:authentication="name">User</span>
+          <span class="pd-role" sec:authorize="hasRole('ADMIN')">Administrator</span>
+          <span class="pd-role" sec:authorize="hasRole('REGISTRAR')">Registrar</span>
+          <span class="pd-role" sec:authorize="hasRole('USER')">Read-only User</span>
+        </div>
+      </div>
+      <div class="profile-dropdown-divider"></div>
+      <form th:action="@{/logout}" method="post">
+        <button type="submit" class="profile-dropdown-item profile-logout" role="menuitem">
+          <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1"/>
+          </svg>
+          Sign out
+        </button>
+      </form>
+    </div>
+  </div>
 </header>
 
 <!-- Mobile topbar -->
@@ -60,14 +94,6 @@
 
 <!-- Sidebar -->
 <nav class="sidebar" id="sidebar" aria-label="Main navigation" aria-hidden="false">
-  <a th:href="@{/dashboard}" class="sidebar-brand">
-    <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-      <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/>
-      <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422A12.083 12.083 0 0112 21.5a12.083 12.083 0 01-6.16-10.922L12 14z"/>
-    </svg>
-    SMS Admin
-  </a>
-
   <div class="sidebar-nav">
     <a th:href="@{/dashboard}"
        th:classappend="${activePage == 'dashboard'} ? ' active'"
@@ -109,25 +135,6 @@
        th:attr="aria-current=${activePage == 'academic-periods'} ? 'page' : null">Academic Periods</a>
   </div>
 
-  <div class="sidebar-footer">
-    <button class="theme-toggle theme-toggle-side mb-3" id="themeToggleSide" type="button">
-      <svg width="14" height="14" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true" class="icon-sun">
-        <path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4.22 1.78a1 1 0 011.42 1.42l-.71.7a1 1 0 11-1.41-1.41l.7-.71zM18 9a1 1 0 110 2h-1a1 1 0 110-2h1zM4.22 16.22a1 1 0 001.42 0l.7-.71a1 1 0 10-1.41-1.41l-.71.7a1 1 0 000 1.42zM3 10a1 1 0 100 2H2a1 1 0 100-2h1zm2.05-5.95a1 1 0 00-1.41 1.41l.7.71a1 1 0 001.42-1.42l-.71-.7zM10 15a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zm5.66.66a1 1 0 001.41-1.41l-.7-.71a1 1 0 10-1.42 1.42l.71.7zM10 6a4 4 0 100 8 4 4 0 000-8z"/>
-      </svg>
-      <svg width="14" height="14" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true" class="icon-moon">
-        <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"/>
-      </svg>
-      <span class="theme-label">Dark mode</span>
-    </button>
-    <form th:action="@{/logout}" method="post">
-      <button type="submit" class="btn-logout" aria-label="Log out">
-        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1"/>
-        </svg>
-        Logout
-      </button>
-    </form>
-  </div>
 </nav>
 
 </th:block>
