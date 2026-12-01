@@ -1,6 +1,6 @@
 # System analysis and technical vision
 
-**Assessment basis:** checked-in project source and configuration reviewed on 2026-11-25. This document distinguishes the system that exists from recommendations; proposed capabilities are not represented as delivered features.
+**Assessment basis:** checked-in project source and configuration reviewed on 2026-11-29. This document includes a baseline snapshot and future recommendations; proposed capabilities are not represented as delivered features. For maintained current-state references, use [the documentation folder](../documentation/README.md).
 
 ## 1. Current system (AS-IS)
 
@@ -8,7 +8,7 @@
 
 The Student Management System is a single Spring Boot application. It renders browser pages with Thymeleaf and Bootstrap, authenticates browser users with Spring Security form login, and exposes a separate JSON API for student records. Both interfaces use the same service, repository, JPA entity, and MySQL database.
 
-The deployed unit is a server-side Java application, not a separate frontend/API deployment or a microservice suite. There is no separate API contract/schema, migration tool, container definition, CI pipeline, or external integration configured in the reviewed repository.
+The deployed unit is a server-side Java application, not a separate frontend/API deployment or a microservice suite. Flyway manages database migrations and Docker Compose defines the local app/MySQL stack. There is no separate API contract generator, CI pipeline, or external integration configured in the reviewed repository.
 
 ### 1.2 Technology stack
 
@@ -16,15 +16,15 @@ The deployed unit is a server-side Java application, not a separate frontend/API
 | --- | --- |
 | Language/runtime target | Java 17 (`pom.xml`) |
 | Framework | Spring Boot 4.1.0, Spring MVC |
-| Browser rendering | Thymeleaf; Bootstrap 5.3.3 loaded from jsDelivr in templates |
+| Browser rendering | Thymeleaf; Bootstrap 5.3.3 loaded from jsDelivr; local CSS and vanilla JavaScript |
 | Authentication | Spring Security form login; custom `UserDetailsService`; BCrypt password encoder |
 | Persistence | Spring Data JPA and Hibernate |
-| Database driver | MySQL Connector/J; default JDBC URL targets MySQL on localhost |
+| Database driver | MySQL Connector/J; JDBC connection settings supplied through environment variables |
 | Validation | Jakarta Bean Validation annotations on `Student`; Spring validation starter |
 | Build | Maven Wrapper, Maven distribution 3.9.16 |
-| Tests | Spring Boot test dependencies and one context-load test |
+| Tests | Spring Boot test dependencies, a context-load test, and focused MVC/security tests |
 
-No separate JavaScript application, frontend build tool, API documentation generator, migration framework, cache, message broker, observability stack, or AI integration is configured.
+No separate JavaScript application, frontend build tool, API documentation generator, cache, message broker, observability stack, or AI integration is configured.
 
 ### 1.3 Architecture
 
@@ -60,20 +60,23 @@ flowchart LR
 
 | Module / location | Status | Responsibility and observed boundaries |
 | --- | --- | --- |
-| `config/SecurityConfig.java` | Implemented, limited | Form login, logout, BCrypt, URL authorization rules. CSRF is explicitly disabled; `/api/**` is explicitly public. |
-| `config/DataInitializer.java` | Implemented, development-only | Creates `admin` and `user` only when the `users` table has zero rows. Passwords are BCrypt-encoded. It does not repair a partially populated user table. |
+| `config/SecurityConfig.java` | Implemented initial role policy | Form login, logout, BCrypt, CSRF, authenticated API reads, ADMIN/REGISTRAR profile writes, USER read-only, and ADMIN-only deletion/catalog/account administration. |
+| `config/DataInitializer.java` | Implemented, environment-driven | Creates configured ADMIN and optional USER accounts only when the users table is empty. Passwords are BCrypt-encoded; there are no built-in credentials. |
 | `controller/LoginController.java` | Implemented | Serves login and dashboard. Dashboard reads total, Active, and Inactive counts from the service. |
-| `controller/StudentController.java` | Implemented, limited | Serves student list, add/edit/save/delete, and name search. List pagination is fixed at five records. |
-| `rest/StudentRestController.java` | Implemented, limited | CRUD and name search under `/api/students`. Returns JPA entities directly and returns a string for delete. |
-| `service/StudentService{,Impl}.java` | Implemented | Delegates student persistence/search and provides student counts; contains no transaction boundary or additional domain rules. |
-| `repository/StudentRepository.java` | Implemented | Uses `JpaRepository`; adds case-insensitive contains search and count-by-status. |
+| `controller/StudentController.java` | Implemented, limited | Serves student list, add/edit/save/delete, and name search. List pagination is fixed at five records; delete uses POST and is blocked when enrollments exist. |
+| `controller/AcademicCatalogController.java`, `EnrollmentController.java`, `UserAccountController.java` | Implemented and smoke-tested | Admin catalog/account pages and student enrollment workflow. |
+| `rest/StudentRestController.java` | Implemented, limited | Authenticated CRUD and name search under `/api/students`; uses request/response DTOs. ADMIN/REGISTRAR may write profiles; ADMIN alone may delete. |
+| `service/StudentService{,Impl}.java` | Implemented | Student persistence/search/counts; deletion checks enrollment references. |
+| `service/AcademicCatalogService.java`, `EnrollmentService.java`, `UserAccountService.java` | Implemented and tested | Catalog status/uniqueness, active enrollment validation, and restricted account creation/disable behavior. |
+| `repository/StudentRepository.java` and lifecycle repositories | Implemented in code | Spring Data repositories cover students, users, programs, periods, and enrollments. |
 | `repository/UserRepository.java` | Implemented | Uses `JpaRepository`; adds username lookup. |
 | `entity/Student.java` | Implemented | Student fields, identity ID, table name, and basic validation constraints. |
-| `entity/User.java` | Implemented, limited | Username, password, role string, enabled flag; no explicit uniqueness or field validation constraints are declared. |
+| `entity/User.java` | Implemented, limited | Username, password, role string, enabled flag; username is non-null and unique in the current schema. |
+| `entity/Program.java`, `AcademicPeriod.java`, `Enrollment.java` | Implemented; V3 applied locally | Program and period catalogs; enrollment links a student to a program and period with a database-enforced one-per-student/period constraint. |
 | `security/CustomUserDetailsService.java` | Implemented | Loads a persisted user by username, maps role using Spring's `roles(...)` convention, and respects `enabled`. |
-| `exception/GlobalExceptionHandler.java` | Implemented, limited | Catches any `Exception` application-wide and renders the HTML error view with the exception message. It does not define API-specific error payloads or exception/status mappings. |
-| `resources/templates/` | Implemented | Login, dashboard, student list, student form, and generic error pages. Layout/style is inline; Bootstrap CSS is fetched from a CDN. |
-| `src/test/java/...` | Partial | One `@SpringBootTest` context-load test; no focused controller, service, repository, security, API, or validation tests were found. |
+| `exception/GlobalExceptionHandler.java` | Implemented, limited | Maps missing browser student records to a safe 404 page. API errors use a separate problem-details handler. |
+| `resources/templates/` and `resources/static/` | Implemented in code | Thymeleaf login, dashboard, student list/form, admin catalog/account pages, enrollment page, and error page with shared fragments, local CSS, and vanilla JavaScript. |
+| `src/test/java/...` | 30 tests passed | Context/migration and real student-number persistence tests ran against isolated MySQL, alongside MVC/API security, lifecycle template, and service tests. |
 
 ### 1.5 Current capabilities and status
 
@@ -81,65 +84,43 @@ flowchart LR
 | --- | --- | --- |
 | User login/logout | Implemented | Database-backed form login and logout configuration. |
 | Student create and edit | Implemented | MVC form plus API POST/PUT; entity validation is applied at both entry points. |
+| Generated student number | Implemented and verified | ADMIN/REGISTRAR provide the branch code; the service assigns `YYYY{branchCode}{sequence}` from admission date, with an atomic per-year/branch counter, unique DB constraint, and immutable assigned value. |
 | Student listing | Implemented, limited | MVC list paginates at five rows; API returns the full list. |
-| Student delete | Implemented, unsafe interaction | MVC performs deletion through GET; API uses DELETE. |
+| Student delete | Implemented | MVC deletion uses POST with CSRF; API deletion uses DELETE with authentication, authorization, and CSRF. |
 | Name search | Implemented, limited | Case-insensitive substring query. MVC search has no pagination metadata, unlike the list template's expectations. |
 | Dashboard counts | Implemented | Total records and exact status counts for `"Active"` and `"Inactive"`. |
-| Validation | Partial | Required values and email format are checked. No phone format/length, date ordering, email uniqueness, allowed-value domain validation, or database uniqueness constraints are declared. |
-| Role-specific student permissions | Missing in current routes | Security has `/admin/**` and `/user/**` matchers, but current student and dashboard routes do not use those prefixes and no method-level role annotations were found. Authenticated `USER` and `ADMIN` accounts can therefore reach the same web functions. |
-| API authentication | Missing | `/api/**` is configured with `permitAll()`. |
+| Validation | Partial | Required values, email format, branch-code syntax, and unique generated student numbers are enforced. No phone format/length, date ordering, email uniqueness, or general allowed-value domain validation is declared. |
+| Role-specific student permissions | Initial policy approved | Authenticated users can read; ADMIN/REGISTRAR can create/update student profiles and add enrollments; only ADMIN can delete students or manage catalogs/accounts. |
+| API authentication | Implemented, interim | All `/api/**` requests require authentication; reads are available to authenticated roles, profile writes allow ADMIN/REGISTRAR, and deletes require ADMIN. Session/CSRF authentication is not intended as a third-party API strategy. |
 | API pagination/versioning/contract | Missing | API list/search return unpaged entity lists; no version prefix or OpenAPI contract is present. |
-| Account administration, registration, password reset | Missing | No corresponding controller or workflow was found. |
-| Audit trail, reporting/export, student-course enrollment model | Missing | No audit entities, export flow, or related domain entities were found. |
+| Account administration | Implemented and tested | ADMIN UI creates USER/REGISTRAR accounts and toggles non-ADMIN accounts. Registration and password reset remain unavailable. |
+| Academic catalog and enrollment | Implemented and verified locally | Programs, academic periods, and enrollments exist in code and V3. V3 is applied to the local Compose database; `Student.course` remains and is not mapped/backfilled. Other database deployments need their own readiness checks. |
+| Audit trail, reporting/export, lifecycle history | Missing | No audit entities, export flow, or student lifecycle transition history has been added. |
 
 ### 1.6 User roles and access behavior
 
-Two seed accounts are created on a fresh/empty users table: `admin` with role `ADMIN`, and `user` with role `USER`. Their development passwords are `admin123` and `user123`, respectively, in `DataInitializer`.
+On a fresh/empty users table, `DataInitializer` requires externally configured `APP_BOOTSTRAP_ADMIN_USERNAME` and `APP_BOOTSTRAP_ADMIN_PASSWORD`; an optional USER account uses the matching `APP_BOOTSTRAP_USER_*` variables. There are no built-in passwords, and populated tables are not changed by bootstrap.
 
 | Request category | Configured access |
 | --- | --- |
 | `/login`, `/css/**`, `/js/**`, `/images/**` | Public |
-| `/api/**` | Public, regardless of account or role |
+| `GET /api/**` | Requires authentication |
+| Non-GET `/api/**` profile writes | Requires `ADMIN` or `REGISTRAR` and a valid CSRF token |
+| `DELETE /api/students/**` | Requires `ADMIN` and a valid CSRF token |
+| `GET /students/add`, `GET /students/edit/**` | Requires `ADMIN` or `REGISTRAR` |
+| Student create/update and enrollment POSTs | Requires `ADMIN` or `REGISTRAR` and a valid CSRF token |
+| Student delete POST | Requires `ADMIN` and a valid CSRF token |
 | `/admin/**` | Requires `ADMIN` role |
 | `/user/**` | Requires `ADMIN` or `USER` role |
 | Everything else | Requires authentication |
 
-There are no `/admin/**` or `/user/**` application endpoints in the reviewed controllers. The role matchers therefore do not currently separate access to the student screens; any authenticated account can access those screens. `@EnableMethodSecurity` is enabled, but no method-level authorization annotations were found.
+The initial approved policy keeps USER read-only, lets ADMIN and REGISTRAR manage student profiles/enrollments, and reserves catalog/account management and deletion for ADMIN. Broader institution-specific permissions are not implemented.
 
 ### 1.7 Database structure
 
-Two JPA entities map to tables named `students` and `users`. Both use generated integer identity IDs. There are no JPA relationships between them and no declared foreign keys. The diagram shows only entity fields represented in code; exact SQL column types, nullability, and indexes are generated by Hibernate and the database dialect and are not maintained as explicit migration DDL.
+Five JPA entities map to `students`, `users`, `programs`, `academic_periods`, and `enrollments`; the JDBC-managed `student_number_sequences` table supports atomic ID allocation. Enrollment references students and catalog rows; users remain independent. V1–V4 are applied and Hibernate validation passed on the local Compose database, which currently has zero students and three users. Other databases require their own inventory and backup. For the maintained field-by-field schema and Mermaid relationship diagram, see [Database structure](../documentation/database-structure.md).
 
-```mermaid
-erDiagram
-    STUDENTS {
-        int id PK
-        string name
-        string email
-        string phone
-        string gender
-        string course
-        string address
-        date dateOfBirth
-        date admissionDate
-        string status
-    }
-
-    USERS {
-        int id PK
-        string username
-        string password
-        string role
-        boolean enabled
-    }
-```
-
-| Table/entity | Fields | Constraints in application code |
-| --- | --- | --- |
-| `students` / `Student` | `id`, `name`, `email`, `phone`, `gender`, `course`, `address`, `dateOfBirth`, `admissionDate`, `status` | Generated ID; all listed business fields except `id` have validation constraints. Email uses `@Email` and `@NotBlank`; text fields use `@NotBlank`; both dates use `@NotNull`. `LocalDate` form binding uses `yyyy-MM-dd`. |
-| `users` / `User` | `id`, `username`, `password`, `role`, `enabled` | Generated ID only is explicit. No field-level validation, username uniqueness, roles table, or relationship is declared. |
-
-The configured datasource is `jdbc:mysql://localhost:3306/student_management_system`, with `root` / `root` credentials in `application.properties`. Hibernate uses `ddl-auto=update`; SQL and formatted SQL are logged. This is a local-development setup, not a controlled production schema/migration strategy.
+Datasource URL/user/password are configured outside source control. Flyway manages versioned migrations, baselines a non-empty legacy schema at version 1, and Hibernate uses `ddl-auto=validate`. SQL logging is disabled by default. See [Database migrations and legacy-data readiness](../documentation/database-migration-and-inventory.md) for preflight, backup, and recovery steps. The maintained table/constraint reference is [Database structure](../documentation/database-structure.md).
 
 ### 1.8 HTTP interfaces
 
@@ -152,28 +133,30 @@ All routes below other than login and configured static paths require authentica
 | `GET` | `/login` | Renders login form. Spring Security processes form login. |
 | `GET` | `/dashboard` | Renders total, Active, and Inactive counts. |
 | `GET` | `/students?page={page}` | Renders a zero-based page of five students; default page is `0`. |
-| `GET` | `/students/add` | Renders an empty student form. |
+| `GET` | `/students/add` | Renders an empty student form for ADMIN or REGISTRAR. |
 | `POST` | `/students/save` | Validates and saves the bound student; redirects to `/students` on success. |
-| `GET` | `/students/edit/{id}` | Looks up a student and renders the form. |
-| `GET` | `/students/delete/{id}` | Deletes and redirects; mutation through GET is not safe HTTP behavior. |
+| `GET` | `/students/edit/{id}` | Looks up a student and renders the form for ADMIN or REGISTRAR. |
+| `POST` | `/students/delete/{id}` | Deletes and redirects; ADMIN and CSRF required. Conflicts when enrollment history exists. |
 | `GET` | `/students/search?name={name}` | Returns case-insensitive name matches to the student-list template. |
+| `GET`, `POST` | `/students/{id}/enrollments` | Lists enrollment history; ADMIN/REGISTRAR may add an enrollment. |
+| `GET`, `POST` | `/admin/programs`, `/admin/academic-periods` | ADMIN manages academic catalogs. |
+| `GET`, `POST` | `/admin/accounts` | ADMIN creates USER/REGISTRAR accounts and enables/disables non-ADMIN accounts. |
 | `POST` | `/logout` | Spring Security logout; redirects to `/login?logout`. |
-| `GET` | `/test-error` | Test/debug route that deliberately divides by zero; it is not a user feature and currently requires authentication. |
 
 #### JSON API
 
-All endpoints below are currently public because `/api/**` is permitted in `SecurityConfig`.
+All endpoints require authentication. Read operations are available to authenticated roles; profile create/update requires ADMIN or REGISTRAR plus CSRF, and delete requires ADMIN plus CSRF.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
 | `GET` | `/api/students` | Returns all students in one response. |
-| `GET` | `/api/students/{id}` | Returns the service lookup result; a missing ID currently becomes `null` at the service layer. |
-| `POST` | `/api/students` | Validates JSON `Student` and saves it. |
-| `PUT` | `/api/students/{id}` | Assigns path ID to request entity and saves it. |
-| `DELETE` | `/api/students/{id}` | Deletes by ID; response body is the text `Student Deleted Successfully`. |
+| `GET` | `/api/students/{id}` | Returns a response DTO or a 404 Problem Detail. |
+| `POST` | `/api/students` | Validates a request DTO and returns 201 with a response DTO. |
+| `PUT` | `/api/students/{id}` | Validates a request DTO and updates the resource selected by the path ID. |
+| `DELETE` | `/api/students/{id}` | Deletes by ID and returns 204. |
 | `GET` | `/api/students/search?name={name}` | Returns all matching students; no page/size controls. |
 
-The JSON representation follows `Student` fields. Dates are `LocalDate` values represented in ISO date form, e.g. `2004-05-15`. The entity requires nonblank `name`, `email`, `phone`, `gender`, `course`, `address`, and `status`, plus non-null `dateOfBirth` and `admissionDate`; email must satisfy `@Email`. No explicit request/response DTOs or stable error-response schema were found.
+The response DTO includes current student fields and an ID; request DTOs cannot assign the database ID. Dates are `LocalDate` values represented in ISO date form, e.g. `2004-05-15`. Validation errors and missing records return safe Problem Detail responses rather than exception messages.
 
 ### 1.9 Main workflows
 
@@ -216,13 +199,16 @@ sequenceDiagram
     participant DB as MySQL
 
     Client->>Security: POST /api/students (JSON)
-    Note over Security: /api/** is currently permitAll
+    Note over Security: Authenticated user required; ADMIN or REGISTRAR and CSRF required for profile writes
     Security->>API: Dispatch request
-    API->>API: Validate request entity
+    API->>API: Validate StudentRequest DTO
     API->>Service: saveStudent
     Service->>Repo: save
     Repo->>DB: Insert/update entity
-    DB-->>Client: Serialized Student response
+    DB-->>Repo: Persisted row
+    Repo-->>Service: Persisted Student
+    Service-->>API: Student
+    API-->>Client: Serialized StudentResponse DTO
 ```
 
 ## 2. Gap analysis
@@ -231,21 +217,21 @@ The following are observations from the current checkout, not claims about exter
 
 | Priority | Area | Current gap / risk | Recommended direction |
 | --- | --- | --- | --- |
-| Critical | API access control | Student read/write/delete API is unauthenticated. | Require authentication and explicit least-privilege authorization; test every API operation unauthenticated and per role. |
-| Critical | CSRF and browser mutations | CSRF is disabled globally while session-based form login is enabled; deletion is also exposed as GET. | Re-enable CSRF for browser forms, use POST/DELETE for mutations, and use a deliberate stateless/API security chain if API auth requires different behavior. |
-| High | Default credentials/secrets | Predictable accounts and plaintext database credentials are checked into source configuration. | Remove seed passwords from production paths; use secrets outside source control, startup validation, and rotate any credentials used outside local development. |
-| High | Authorization model | `ADMIN`/`USER` URL rules are not attached to current student URLs, so roles do not restrict student management. | Define documented permissions and enforce them at URL or method level; add negative authorization tests. |
-| High | Error handling | A catch-all handler exposes raw exception messages in an HTML view and does not provide API-specific error mapping. | Use safe user messages, structured logging with correlation IDs, and separate MVC/API error handling with appropriate status codes and a stable error schema. |
-| High | Missing-record handling | `getStudentById` returns `null`; edit and API retrieval do not define deliberate not-found semantics. | Return explicit not-found results and map them consistently to HTML and API responses. |
-| High | Schema lifecycle | `ddl-auto=update` is used with no migration scripts; model changes are not versioned or reviewed as database migrations. | Introduce versioned migrations, validate schema on application startup, and define backup/restore procedures. |
+| Critical | API access control | Resolved in current code: authentication required; role-specific profile write/delete restrictions and regression tests are present. Third-party API auth remains unselected. | Select an API authentication strategy before serving external clients; retain role and CSRF tests. |
+| Critical | CSRF and browser mutations | Resolved in current code: session CSRF is enabled; MVC delete is POST and API writes require CSRF. | Keep all state changes on non-GET methods and covered by CSRF tests. |
+| High | Default credentials/secrets | Resolved in current code: datasource/bootstrap secrets are environment-provided; no built-in accounts are created. Older database accounts still require explicit rotation. | Manage secrets through deployment tooling and rotate legacy credentials. |
+| High | Authorization model | Initial USER/REGISTRAR/ADMIN policy is implemented and covered by passing tests. | Obtain approval for a complete institution permission/data-scope model. |
+| High | Error handling | Student missing-record errors are sanitized and mapped to 404; API validation/not-found/conflict handlers return Problem Details. | Add operational structured logging/correlation and extend error mappings as features grow. |
+| High | Missing-record handling | Resolved for student reads/updates/deletes through explicit not-found exceptions and 404 mappings. | Keep not-found behavior consistent as new resources are added. |
+| High | Schema lifecycle | Flyway versioned migrations and Hibernate schema validation are enabled. Existing-database inventory and backup/restore still require operator execution against the target database. | Run and review the read-only inventory, verify backup/restore, and test the upgrade against a representative database copy. |
 | Medium | MVC search/list behavior | Search renders `students.html`, which expects `currentPage` and `totalPages`, but search supplies only `students`. Empty results and pagination state may not render coherently. | Use one list view model for search and listing; add focused view/controller tests. |
 | Medium | Input/domain validation | Phone is any nonblank text; dates are not checked for chronology; gender/status values are not enforced for API callers; email is not unique. | Add validated request DTOs, domain rules, length/range constraints, and database uniqueness where business rules require them. |
-| Medium | API design | API returns persistence entities, has no pagination, versioning, documented contract, or consistent response envelope; deletes return plain text. | Introduce DTOs, pagination/filtering, versioned API contract (e.g. OpenAPI), and predictable HTTP status/error responses. |
+| Medium | API design | DTOs and predictable delete/error responses are implemented; API still has no pagination, versioning, or OpenAPI contract. | Add bounded pagination and a documented/versioned API contract. |
 | Medium | Performance | REST get-all and search are unbounded; name substring matching can become expensive as data grows; no indexes or measurements are specified. | Establish expected data volumes, add bounded pagination, inspect query plans, index measured query patterns, and monitor database latency. |
-| Medium | Test coverage | Only application context loading is tested; no behavioral or security regressions are covered. | Add service/repository integration tests and MVC/API tests for validation, roles, CSRF, error paths, and pagination. |
+| Medium | Test coverage | MVC/security behavior is tested; service/repository and real-database migration-upgrade coverage remain limited. | Add migration and repository integration tests using the production database engine. |
 | Low | Operational readiness | No production profile, health/metrics, structured logging policy, containerization, CI/CD, or documented operations workflow is present in the checkout. | Add environment-specific config and delivery/operations automation once deployment targets are selected. |
-| Low | Maintainability | Controllers/services use field injection; some debug `System.out` writes exist; test-error route divides by zero; some unused declarations/imports are present. | Prefer constructor injection, application logging, remove the test-only route, and keep code clean through formatter/static analysis. |
-| Low | UI maintainability/accessibility | Repeated inline styles; Bootstrap comes from CDN; delete link is a destructive GET; forms have minimal accessibility affordances. | Consolidate local assets/layout, improve accessible labels/feedback, and use a confirmation flow that submits a non-GET mutation. |
+| Low | Maintainability | Student/security services use constructor injection; the test-error route and student PII debug writes were removed. Other packages may still contain field injection or debug output. | Continue incremental constructor-injection cleanup and static analysis. |
+| Low | UI maintainability/accessibility | The current browser pages share Thymeleaf fragments, local CSS/vanilla JavaScript, responsive navigation, and theme controls; destructive deletion submits a CSRF-protected POST form. | Preserve keyboard access, responsive behavior, and non-GET mutation semantics as pages evolve. |
 
 ## 3. Future vision (TO-BE)
 
@@ -253,8 +239,8 @@ These are recommendations and should be selected based on product, privacy, and 
 
 ### 3.1 Product modules
 
-1. **User and access administration:** managed accounts, role assignment, account disablement, password reset, and auditable access changes.
-2. **Academic structure:** courses/programs as managed records, academic terms, sections, and explicit student-course enrollment relationships rather than free-text course values.
+1. **User and access administration:** password reset and auditable access changes beyond the initial account create/disable workflow.
+2. **Academic structure:** map existing free-text course values where applicable; add sections or other academic structures only after their rules are approved.
 3. **Student lifecycle:** enrollment status history, document/attachment metadata, guardian/contact records where legally appropriate, and controlled archive/deactivation.
 4. **Reporting and export:** filtered reports, CSV export, and operational dashboards with authorization and privacy controls.
 5. **Audit and notifications:** record who changed sensitive records and when; optionally integrate email for approved workflow notifications.
@@ -263,7 +249,7 @@ These are recommendations and should be selected based on product, privacy, and 
 
 - Preserve the current monolith until independent scaling, ownership, or deployment needs justify service decomposition. First strengthen module boundaries and avoid sharing persistence entities as API contracts.
 - Add DTOs and explicit application/domain validation; use service-level transaction boundaries for multi-step operations.
-- Adopt a versioned database migration tool and a tested backup/restore plan before production data is relied on.
+- Continue using Flyway for forward-only schema changes; complete and verify the backup/restore plan against each target database before relying on production data.
 - Secure the browser and API intentionally: CSRF for cookie/session-authenticated forms; API authentication (for example, an organization-approved OAuth2/OIDC resource-server approach) and least-privilege scopes/roles; TLS at the deployment edge.
 - Add bounded API pagination/filter/sort, database indexes guided by query plans, and load tests against agreed record volumes.
 - Add production profiles, externalized secrets, health/readiness endpoints, metrics, structured logs, centralized error correlation, and alerting according to a chosen hosting environment.
@@ -311,7 +297,7 @@ Phases are ordered by risk and dependency, not calendar estimates. Confirm produ
 
 ## 5. Documentation references and source map
 
-The [development guide](./development-guide.md) covers local prerequisites, database creation, configuration, commands, and contribution checks.
+The [development guide](../development-guide.md) covers local prerequisites, database creation, configuration, commands, and contribution checks.
 
 Primary implementation references:
 

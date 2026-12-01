@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Programs')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('programs')}"/>
+
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Programs</h1>
+      <p>Manage degree programs available for student enrollment.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div class="row g-4">
+      <section class="col-12 col-lg-4" aria-labelledby="add-program-heading">
+        <div class="form-card">
+          <h2 id="add-program-heading" class="h5 mb-3">Add program</h2>
+          <form th:action="@{/admin/programs}" th:object="${programForm}" method="post">
+            <div class="mb-3">
+              <label for="code" class="form-label">Program code</label>
+              <input id="code" type="text" th:field="*{code}" class="form-control"
+                     maxlength="50" required
+                     th:classappend="${#fields.hasErrors('code')} ? ' is-invalid'">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('code')}"
+                   th:errors="*{code}"></div>
+            </div>
+            <div class="mb-3">
+              <label for="name" class="form-label">Program name</label>
+              <input id="name" type="text" th:field="*{name}" class="form-control"
+                     maxlength="255" required
+                     th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}"
+                   th:errors="*{name}"></div>
+            </div>
+            <div class="text-danger mb-3" role="alert"
+                 th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+            <button type="submit" class="btn btn-primary">Add program</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="col-12 col-lg-8" aria-labelledby="program-list-heading">
+        <div class="table-card">
+          <div class="table-toolbar">
+            <h2 id="program-list-heading">Program list</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="table" aria-label="Programs">
+              <thead>
+                <tr><th scope="col">Code</th><th scope="col">Name</th>
+                  <th scope="col">Status</th><th scope="col">Action</th></tr>
+              </thead>
+              <tbody>
+                <tr th:if="${#lists.isEmpty(programs)}">
+                  <td colspan="4" class="text-center text-muted py-4">No programs have been added.</td>
+                </tr>
+                <tr th:each="program : ${programs}">
+                  <td th:text="${program.code}"></td>
+                  <td th:text="${program.name}"></td>
+                  <td>
+                    <span class="badge-status"
+                          th:classappend="${program.active} ? ' badge-active' : ' badge-inactive'"
+                          th:text="${program.active} ? 'Active' : 'Inactive'"></span>
+                  </td>
+                  <td>
+                    <form th:action="@{/admin/programs/{id}/toggle-active(id=${program.id})}"
+                          method="post">
+                      <button type="submit" class="btn btn-outline-secondary btn-sm"
+                              th:text="${program.active} ? 'Deactivate' : 'Activate'"></button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

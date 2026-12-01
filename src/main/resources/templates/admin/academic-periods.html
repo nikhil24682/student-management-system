@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Academic Periods')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('academic-periods')}"/>
+
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Academic Periods</h1>
+      <p>Use a clear name such as “2026–2027 Semester 1”.</p>
+    </div>
+
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+    <div class="row g-4">
+      <section class="col-12 col-lg-4" aria-labelledby="add-period-heading">
+        <div class="form-card">
+          <h2 id="add-period-heading" class="h5 mb-3">Add academic period</h2>
+          <form th:action="@{/admin/academic-periods}"
+                th:object="${academicPeriodForm}" method="post">
+            <div class="mb-3">
+              <label for="name" class="form-label">Period name</label>
+              <input id="name" type="text" th:field="*{name}" class="form-control"
+                     maxlength="255" required
+                     th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}"
+                   th:errors="*{name}"></div>
+            </div>
+            <div class="text-danger mb-3" role="alert"
+                 th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+            <button type="submit" class="btn btn-primary">Add period</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="col-12 col-lg-8" aria-labelledby="period-list-heading">
+        <div class="table-card">
+          <div class="table-toolbar">
+            <h2 id="period-list-heading">Academic period list</h2>
+          </div>
+          <div class="table-responsive">
+            <table class="table" aria-label="Academic periods">
+              <thead>
+                <tr><th scope="col">Name</th><th scope="col">Status</th>
+                  <th scope="col">Action</th></tr>
+              </thead>
+              <tbody>
+                <tr th:if="${#lists.isEmpty(academicPeriods)}">
+                  <td colspan="3" class="text-center text-muted py-4">
+                    No academic periods have been added.
+                  </td>
+                </tr>
+                <tr th:each="period : ${academicPeriods}">
+                  <td th:text="${period.name}"></td>
+                  <td>
+                    <span class="badge-status"
+                          th:classappend="${period.active} ? ' badge-active' : ' badge-inactive'"
+                          th:text="${period.active} ? 'Active' : 'Inactive'"></span>
+                  </td>
+                  <td>
+                    <form th:action="@{/admin/academic-periods/{id}/toggle-active(id=${period.id})}"
+                          method="post">
+                      <button type="submit" class="btn btn-outline-secondary btn-sm"
+                              th:text="${period.active} ? 'Deactivate' : 'Activate'"></button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
