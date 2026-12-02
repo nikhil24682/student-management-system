@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Admissions')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Admissions</h1>
+      <p>Student: <strong th:text="${student.name}"></strong>
+        <span class="text-muted" th:text="${student.studentNumber}"></span></p>
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+    <section class="table-card mb-4" aria-labelledby="admissions-heading">
+      <div class="table-toolbar"><h2 id="admissions-heading">Admission history</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Admission history">
+          <thead><tr><th scope="col">Admission number</th><th scope="col">Date</th>
+            <th scope="col">Current program</th><th scope="col">Branch code</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(admissions)}">
+              <td colspan="4" class="text-center text-muted py-4">
+                No verified Admission record exists. Existing legacy records require manual review.
+              </td>
+            </tr>
+            <tr th:each="admission : ${admissions}">
+              <td th:text="${admission.admissionNumber}"></td>
+              <td th:text="${admission.admissionDate}"></td>
+              <td th:text="${admission.program.code + ' — ' + admission.program.name}"></td>
+              <td th:text="${admission.branchCode}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
+             class="form-card student-form-card mb-4"
+             th:if="${student.status == 'COMPLETED'}"
+             aria-labelledby="readmission-heading">
+      <h2 id="readmission-heading" class="h5 mb-3">Create a new Admission</h2>
+      <p>A new Admission receives a separate number and makes the student ACTIVE.
+        Enrollment remains a separate operation.</p>
+      <form th:action="@{/students/{id}/admissions(id=${studentId})}"
+            th:object="${admissionForm}" method="post">
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label for="programId" class="form-label">Program</label>
+            <select id="programId" th:field="*{programId}" class="form-select" required>
+              <option value="">Select a program</option>
+              <option th:each="program : ${programs}" th:value="${program.id}"
+                      th:text="${program.code + ' — ' + program.name}"></option>
+            </select>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('programId')}"
+                 th:errors="*{programId}"></div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="admissionDate" class="form-label">Admission date</label>
+            <input id="admissionDate" type="date" th:field="*{admissionDate}"
+                   class="form-control" required>
+            <div class="invalid-feedback" th:if="${#fields.hasErrors('admissionDate')}"
+                 th:errors="*{admissionDate}"></div>
+          </div>
+        </div>
+        <div class="text-danger my-3" role="alert"
+             th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+        <button type="submit" class="btn btn-primary mt-3">Create Admission</button>
+      </form>
+    </section>
+    <p><a th:href="@{/students}">Back to students</a></p>
+  </main>
+</div>
+</body>
+</html>

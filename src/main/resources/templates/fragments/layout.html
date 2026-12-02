@@ -133,6 +133,18 @@
        th:href="@{/admin/academic-periods}"
        th:classappend="${activePage == 'academic-periods'} ? ' active'"
        th:attr="aria-current=${activePage == 'academic-periods'} ? 'page' : null">Academic Periods</a>
+    <a sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
+       th:href="@{/lifecycle/actions}"
+       th:classappend="${activePage == 'lifecycle-actions'} ? ' active'"
+       th:attr="aria-current=${activePage == 'lifecycle-actions'} ? 'page' : null">
+      Lifecycle Actions
+    </a>
+    <a sec:authorize="hasRole('ADMIN')"
+       th:href="@{/admin/lifecycle/statuses}"
+       th:classappend="${activePage == 'lifecycle-statuses'} ? ' active'"
+       th:attr="aria-current=${activePage == 'lifecycle-statuses'} ? 'page' : null">
+      Lifecycle Statuses
+    </a>
   </div>
 
 </nav>

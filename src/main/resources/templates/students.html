@@ -63,14 +63,21 @@
               <td th:text="${student.phone}"></td>
               <td th:text="${student.course}"></td>
               <td>
-                <span th:if="${student.status == 'Active'}"   class="badge-status badge-active">Active</span>
-                <span th:if="${student.status == 'Inactive'}" class="badge-status badge-inactive">Inactive</span>
-                <span th:if="${student.status != 'Active' and student.status != 'Inactive'}"
+                <span th:if="${student.status == 'ACTIVE'}" class="badge-status badge-active">ACTIVE</span>
+                <span th:if="${student.status == 'INACTIVE'}" class="badge-status badge-inactive">INACTIVE</span>
+                <span th:if="${student.status != null and student.status != 'ACTIVE' and student.status != 'INACTIVE'}"
                       class="badge-status" th:text="${student.status}"></span>
+                <span th:if="${student.status == null}" class="badge-status badge-inactive">Needs review</span>
               </td>
               <td>
                 <a th:href="@{/students/{id}/enrollments(id=${student.id})}"
                    class="btn btn-outline-primary btn-sm">Enrollments</a>
+                <th:block sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')">
+                  <a th:href="@{/students/{id}/admissions(id=${student.id})}"
+                     class="btn btn-outline-secondary btn-sm">Admissions</a>
+                  <a th:href="@{/students/{id}/lifecycle-history(id=${student.id})}"
+                     class="btn btn-outline-secondary btn-sm">Lifecycle</a>
+                </th:block>
                 <th:block sec:authorize="hasRole('ADMIN')">
                   <a th:href="@{/students/edit/{id}(id=${student.id})}"
                      class="btn btn-warning btn-sm">Edit</a>

@@ -14,6 +14,7 @@
     </div>
 
     <div th:if="${successMessage}" class="alert alert-success" role="status" th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" role="alert" th:text="${errorMessage}"></div>
     <div class="row g-4">
       <section class="col-12 col-lg-4" aria-labelledby="add-program-heading">
         <div class="form-card">
@@ -35,6 +36,14 @@
               <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}"
                    th:errors="*{name}"></div>
             </div>
+            <div class="mb-3">
+              <label for="branchCode" class="form-label">Branch code</label>
+              <input id="branchCode" type="text" th:field="*{branchCode}" class="form-control"
+                     maxlength="8" pattern="[A-Za-z0-9]{2,8}">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('branchCode')}"
+                   th:errors="*{branchCode}"></div>
+              <div class="form-text">Required before this program can be selected for an admission.</div>
+            </div>
             <div class="text-danger mb-3" role="alert"
                  th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
             <button type="submit" class="btn btn-primary">Add program</button>
@@ -51,15 +60,27 @@
             <table class="table" aria-label="Programs">
               <thead>
                 <tr><th scope="col">Code</th><th scope="col">Name</th>
-                  <th scope="col">Status</th><th scope="col">Action</th></tr>
+                  <th scope="col">Branch code</th><th scope="col">Status</th><th scope="col">Action</th></tr>
               </thead>
               <tbody>
                 <tr th:if="${#lists.isEmpty(programs)}">
-                  <td colspan="4" class="text-center text-muted py-4">No programs have been added.</td>
+                  <td colspan="5" class="text-center text-muted py-4">No programs have been added.</td>
                 </tr>
                 <tr th:each="program : ${programs}">
                   <td th:text="${program.code}"></td>
                   <td th:text="${program.name}"></td>
+                  <td>
+                    <form th:action="@{/admin/programs/{id}/branch-code(id=${program.id})}"
+                          method="post" class="d-flex gap-2">
+                      <label class="visually-hidden" th:for="${'branch-' + program.id}">
+                        Branch code for <span th:text="${program.name}"></span>
+                      </label>
+                      <input class="form-control form-control-sm" maxlength="8"
+                             pattern="[A-Za-z0-9]{2,8}" name="branchCode"
+                             th:id="${'branch-' + program.id}" th:value="${program.branchCode}">
+                      <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+                    </form>
+                  </td>
                   <td>
                     <span class="badge-status"
                           th:classappend="${program.active} ? ' badge-active' : ' badge-inactive'"
@@ -70,6 +91,63 @@
                           method="post">
                       <button type="submit" class="btn btn-outline-secondary btn-sm"
                               th:text="${program.active} ? 'Deactivate' : 'Activate'"></button>
+                    </form>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="col-12" aria-labelledby="program-period-heading">
+        <div class="form-card mb-4">
+          <h2 id="program-period-heading" class="h5 mb-3">Program and academic-period associations</h2>
+          <form th:action="@{/admin/program-academic-periods}"
+                th:object="${programAcademicPeriodForm}" method="post" class="row g-3">
+            <div class="col-12 col-md-5">
+              <label for="associationProgramId" class="form-label">Program</label>
+              <select id="associationProgramId" th:field="*{programId}" class="form-select" required>
+                <option value="">Select a program</option>
+                <option th:each="program : ${programs}" th:value="${program.id}"
+                        th:text="${program.code + ' — ' + program.name}"></option>
+              </select>
+            </div>
+            <div class="col-12 col-md-5">
+              <label for="associationPeriodId" class="form-label">Academic period</label>
+              <select id="associationPeriodId" th:field="*{academicPeriodId}"
+                      class="form-select" required>
+                <option value="">Select a period</option>
+                <option th:each="period : ${academicPeriods}" th:value="${period.id}"
+                        th:text="${period.name}"></option>
+              </select>
+            </div>
+            <div class="col-12 col-md-2 d-flex align-items-end">
+              <button type="submit" class="btn btn-primary">Associate</button>
+            </div>
+            <div class="text-danger" role="alert"
+                 th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+          </form>
+        </div>
+        <div class="table-card">
+          <div class="table-toolbar"><h2>Configured associations</h2></div>
+          <div class="table-responsive">
+            <table class="table" aria-label="Program academic period associations">
+              <thead><tr><th scope="col">Program</th><th scope="col">Academic period</th>
+                <th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+              <tbody>
+                <tr th:if="${#lists.isEmpty(programAcademicPeriods)}">
+                  <td colspan="4" class="text-center text-muted py-4">No associations have been added.</td>
+                </tr>
+                <tr th:each="association : ${programAcademicPeriods}">
+                  <td th:text="${association.program.code + ' — ' + association.program.name}"></td>
+                  <td th:text="${association.academicPeriod.name}"></td>
+                  <td th:text="${association.active ? 'Active' : 'Inactive'}"></td>
+                  <td>
+                    <form th:action="@{/admin/program-academic-periods/{id}/toggle-active(id=${association.id})}"
+                          method="post">
+                      <button type="submit" class="btn btn-outline-secondary btn-sm"
+                              th:text="${association.active ? 'Deactivate' : 'Activate'}"></button>
                     </form>
                   </td>
                 </tr>

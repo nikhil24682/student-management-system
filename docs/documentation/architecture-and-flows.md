@@ -1,6 +1,6 @@
 # Application architecture and flows
 
-**Status:** current implementation only. The future modular platform and feature proposals are in [`../planning/`](../planning/).
+**Status:** current implementation plus clearly marked Part 4 work in progress. V5 has not been applied and the new lifecycle workflows have not been verified. The future modular platform and feature proposals are in [`../planning/`](../planning/).
 
 ## Deployment and runtime topology
 
@@ -31,19 +31,19 @@ flowchart TB
     Browser[Browser]
     Client[REST client]
     Security[Spring Security<br/>form login / role checks / CSRF]
-    MVC["MVC controllers<br/>Student, catalog, account, enrollment"]
+    MVC["MVC controllers<br/>Student, catalog, account, enrollment,<br/>admission, transfer, lifecycle"]
     REST["REST controller<br/>StudentRestController"]
     Views["Thymeleaf templates"]
     Assets["Local CSS and vanilla JS"]
     DTO["REST DTOs<br/>StudentRequest / StudentResponse"]
     StudentService["StudentService / StudentServiceImpl"]
-    LifecycleServices["AcademicCatalogService<br/>EnrollmentService<br/>UserAccountService"]
+    LifecycleServices["AcademicCatalogService<br/>EnrollmentService<br/>AdmissionService<br/>CourseTransferService<br/>LifecycleTransitionService<br/>UserAccountService"]
     StudentRepo[StudentRepository]
     NumberSequenceRepo[StudentNumberSequenceRepository]
-    LifecycleRepos["ProgramRepository<br/>AcademicPeriodRepository<br/>EnrollmentRepository"]
+    LifecycleRepos["Catalog/enrollment repositories<br/>Admission/transfer repositories<br/>Lifecycle/history/action repositories"]
     UserDetails[CustomUserDetailsService]
     UserRepo[UserRepository]
-    DB[(MySQL<br/>students / users / programs<br/>academic_periods / enrollments<br/>student_number_sequences)]
+    DB[(MySQL<br/>V1–V4 schema plus draft V5 lifecycle tables)]
 
     Browser --> Security
     Client --> Security
@@ -139,7 +139,7 @@ sequenceDiagram
     Controller-->>Staff: redirect + HTML, or JSON DTO
 ```
 
-The MVC form uses POST for mutations and browser session CSRF protection. API reads require authentication; API profile writes allow ADMIN and REGISTRAR, while deletes remain ADMIN-only. API writes are validated against `StudentRequest`; API output is mapped through `StudentResponse`. On creation, the service uses the admission-date year and normalized registrar-entered branch code to assign a unique number (for example `2026CS01`). Counters restart per year/branch, allocate under the student transaction, and have a database uniqueness constraint. Assigned numbers and branch codes are not changed by profile edits; legacy profiles without numbers can be assigned one during an authorized edit. Missing students are handled by safe browser 404 and REST Problem Details responses. Student deletion is rejected when enrollment records exist.
+The MVC form uses POST for mutations and browser session CSRF protection. API reads require authentication; API profile writes allow ADMIN and REGISTRAR, while deletes remain ADMIN-only. API writes are validated against `StudentRequest`; API output is mapped through `StudentResponse`. On creation, the service uses the admission-date year and normalized registrar-entered branch code to assign a unique student number (for example `2026CS01`). The initial Admission gets a separate number using the selected Program's configured branch code. Counters restart per year/branch, allocate under the student transaction, and have database uniqueness constraints in the draft V5 schema. Assigned student numbers and branch codes are not changed by profile edits; legacy profiles without numbers can be assigned one during an authorized edit. Missing students are handled by safe browser 404 and REST Problem Details responses. Student deletion is rejected when enrollment records exist.
 
 ## Catalog, account, and enrollment flows
 
@@ -167,6 +167,13 @@ flowchart LR
 
 ADMIN manages catalogs and user accounts. The account UI creates only USER or REGISTRAR accounts and cannot disable ADMIN accounts. ADMIN and REGISTRAR can add enrollments for existing students; the service requires active catalog entries and checks the student/period uniqueness rule enforced again by the database. Inactive catalog records remain available to display historical enrollments.
 
+## Part 4 admission, transfer, and lifecycle workflows (in progress)
+
+- Initial student creation creates a separate Admission record; a COMPLETED student can receive a new Admission without overwriting the original profile admission date or student number.
+- A transfer requires explicit selection of at least one destination academic period. The service validates the destination Program, every active Program–period association, and enrollment conflicts before making changes. It then withdraws applicable source enrollments, creates the selected destination enrollments, updates the current Admission's Program, and records transfer/enrollment history in one transaction. Failure rolls back the transaction.
+- Student and enrollment status changes are explicit operations rather than generic profile edits. The working tree adds rule-driven changes, approval requests, scheduling, audit events, history, and manual review for unresolved legacy statuses.
+- Archive/restore is not implemented. The exact built-in status/transition seeds in V5 have not been confirmed against approved policy. V5 has not been applied, and these workflows are not compiled or schema-validated yet. See [the lifecycle plan](../planning/student-lifecycle-implementation-plan.md) and [decision log](../planning/student_management_future_plan/13-decisions-and-open-questions.md).
+
 ## Main interfaces and security boundary
 
 | Interface | Current behavior | Main implementation |
@@ -175,6 +182,10 @@ ADMIN manages catalogs and user accounts. The account UI creates only USER or RE
 | Dashboard | `GET /dashboard`, totals by student count and exact status string | `LoginController` → `StudentService` |
 | Student pages | `/students`, `/students/add`, `/students/edit/{id}`, `/students/save`, `/students/delete/{id}`, `/students/search` | `StudentController` → `StudentService`; ADMIN and REGISTRAR may create/edit, ADMIN alone may delete |
 | Enrollment page | `/students/{id}/enrollments` | `EnrollmentController` → `EnrollmentService` and active catalog lookups |
+| Admissions | `/students/{id}/admissions` | `AdmissionController` → `AdmissionService`; ADMIN/REGISTRAR |
+| Course transfer | `/students/{id}/transfers/new`, `/students/{id}/transfers` | `CourseTransferController` → `CourseTransferService`; ADMIN/REGISTRAR |
+| Lifecycle history/actions | `/students/{id}/lifecycle-history`, `/lifecycle/actions` | `StudentLifecycleController` → transition service; ADMIN/REGISTRAR, with ADMIN approval |
+| Lifecycle status administration | `/admin/lifecycle/statuses` | `StudentStatusAdminController` → `StudentStatusAdminService`; ADMIN only |
 | Academic catalogs | `/admin/programs`, `/admin/academic-periods` | `AcademicCatalogController` → `AcademicCatalogService`; ADMIN only |
 | Account administration | `/admin/accounts` | `UserAccountController` → `UserAccountService`; ADMIN only |
 | Student API | `/api/students` CRUD and `/api/students/search?name=...` | `StudentRestController` → DTOs → service → repository |

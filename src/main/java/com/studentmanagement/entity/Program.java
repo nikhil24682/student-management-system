@@ -27,6 +27,9 @@ public class Program {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "branch_code", length = 8)
+    private String branchCode;
+
     public Program() {
     }
 
@@ -62,5 +65,13 @@ public class Program {
 
     public void setActive(boolean active) {
         this.active = active;
+    }
+
+    public String getBranchCode() {
+        return branchCode;
+    }
+
+    public void setBranchCode(String branchCode) {
+        this.branchCode = branchCode;
     }
 }

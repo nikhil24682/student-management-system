@@ -15,6 +15,8 @@ public interface StudentService {
 
     Student saveStudent(Student student);
 
+    Student saveStudent(Student student, Integer initialProgramId);
+
     Student updateStudent(Student student);
 
     void deleteStudent(Integer id);

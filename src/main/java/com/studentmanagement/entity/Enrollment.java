@@ -12,13 +12,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "enrollments", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_enrollments_student_period",
-                columnNames = {"student_id", "academic_period_id"})
-})
+@Table(name = "enrollments")
 public class Enrollment {
 
     @Id
@@ -40,6 +36,21 @@ public class Enrollment {
             foreignKey = @ForeignKey(name = "fk_enrollments_period"))
     private AcademicPeriod academicPeriod;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "admission_id", foreignKey = @ForeignKey(name = "fk_enrollments_admission"))
+    private Admission admission;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "course_transfer_id",
+            foreignKey = @ForeignKey(name = "fk_enrollments_course_transfer"))
+    private CourseTransfer courseTransfer;
+
+    @Column(length = 24)
+    private String status;
+
+    @Column(name = "legacy_status", length = 255)
+    private String legacyStatus;
+
     @Column(name = "enrolled_on", nullable = false)
     private LocalDate enrolledOn;
 
@@ -52,6 +63,19 @@ public class Enrollment {
         this.program = program;
         this.academicPeriod = academicPeriod;
         this.enrolledOn = enrolledOn;
+        this.status = "ACTIVE";
+    }
+
+    public Enrollment(Student student, Program program, AcademicPeriod academicPeriod,
+                      Admission admission, LocalDate enrolledOn) {
+        this(student, program, academicPeriod, enrolledOn);
+        this.admission = admission;
+    }
+
+    public Enrollment(Student student, Program program, AcademicPeriod academicPeriod,
+                      Admission admission, CourseTransfer courseTransfer, LocalDate enrolledOn) {
+        this(student, program, academicPeriod, admission, enrolledOn);
+        this.courseTransfer = courseTransfer;
     }
 
     public Integer getId() {
@@ -68,6 +92,26 @@ public class Enrollment {
 
     public AcademicPeriod getAcademicPeriod() {
         return academicPeriod;
+    }
+
+    public Admission getAdmission() {
+        return admission;
+    }
+
+    public CourseTransfer getCourseTransfer() {
+        return courseTransfer;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getLegacyStatus() {
+        return legacyStatus;
     }
 
     public LocalDate getEnrolledOn() {

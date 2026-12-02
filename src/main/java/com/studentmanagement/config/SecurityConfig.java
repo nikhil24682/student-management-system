@@ -59,6 +59,20 @@ public class SecurityConfig {
                                 .hasAnyRole("ADMIN", "REGISTRAR")
                         .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET,
+                                "/students/*/admissions",
+                                "/students/*/lifecycle-history",
+                                "/students/*/transfers/new",
+                                "/lifecycle/actions")
+                                .hasAnyRole("ADMIN", "REGISTRAR")
+                        .requestMatchers(HttpMethod.POST,
+                                "/lifecycle/actions/*/approve",
+                                "/lifecycle/actions/*/reject")
+                                .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/lifecycle/actions/*/cancel",
+                                "/lifecycle/actions/*/reschedule")
+                                .hasAnyRole("ADMIN", "REGISTRAR")
                         .requestMatchers(HttpMethod.GET, "/students/add", "/students/edit/**")
                                 .hasAnyRole("ADMIN", "REGISTRAR")
                         .requestMatchers(HttpMethod.POST, "/students/delete/**").hasRole("ADMIN")

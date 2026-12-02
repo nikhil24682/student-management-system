@@ -1,6 +1,6 @@
 # Database structure
 
-**Status:** describes the schema represented by the checked-in migrations and JPA mappings. It does not assert the contents of every deployed database.
+**Status:** the table descriptions and local Compose verification below cover V1–V4. A V5 lifecycle migration and matching entity/service work are in progress in the working tree; V5 has not been applied or schema-validated and its built-in transition seeds are awaiting decision confirmation. This document does not assert the contents of every deployed database.
 
 ## Schema and relationship diagram
 
@@ -173,7 +173,15 @@ Application validation is not a replacement for database constraints when an inv
 
 The current local Compose database runs MySQL 8.4 with V1–V4 applied and Hibernate schema validation completed. Before V4, its inventory showed zero students and three user accounts. A pre-V4 backup was restored successfully into a disposable schema before the application started; the post-migration database still has zero students and three users. This verifies only the current local Docker volume, not any separate deployment. For an environment-specific inventory, follow [Database migration and inventory operations](./database-migration-and-inventory.md).
 
+## V5 lifecycle migration in progress
+
+The draft [`V5__student_lifecycle_and_admissions.sql`](../../src/main/resources/db/migration/V5__student_lifecycle_and_admissions.sql) adds separate Admission records and number sequences; Program branch codes and Program–academic-period associations; student and enrollment lifecycle status definitions/rules; nullable legacy-status preservation; lifecycle action, event, and history tables; course-transfer history; and manual-review records. It also replaces V3's all-history enrollment uniqueness with a generated-column constraint that prevents multiple `ACTIVE`, `ON_HOLD`, or `COMPLETED` enrollments for one student/period while allowing non-blocking history.
+
+V5 maps only exact legacy `Active` and `Inactive` student values. Other legacy student and all legacy enrollment statuses remain unresolved for explicit review; no Admission, lifecycle history, or enrollment status is fabricated for existing rows. The migration has not been applied. Its built-in state-transition values are provisional until confirmed against the approved decision record; do not apply V5 before that confirmation and normal backup/recovery checks.
+
+The working tree also contains entity, repository, service, controller, and Thymeleaf changes for admissions/re-admissions, explicit-period transfers, lifecycle history, transition approvals/scheduling, and legacy status review. This work has not been compiled or validated against V5.
+
 ## Planned, not present
 
-Lifecycle history, guardians/contacts, document metadata, and audit history are not implemented. Track their decisions and migration requirements in the [planning documentation](../planning/README.md). Legacy rows can be assigned a number when ADMIN or REGISTRAR edits the profile and provides its branch code.
+Guardian/contact relationships and student documents are not implemented. Archive/restore and retention behavior also remain unresolved. Track their decisions and migration requirements in the [planning documentation](../planning/README.md). Legacy rows can be assigned a number when ADMIN or REGISTRAR edits the profile and provides its branch code.
 

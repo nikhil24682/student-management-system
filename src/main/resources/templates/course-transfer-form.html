@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Course transfer')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Transfer course</h1>
+      <p>Student: <strong th:text="${student.name}"></strong> —
+        current program: <strong th:text="${admission.program.name}"></strong></p>
+    </div>
+
+    <section class="form-card student-form-card mb-4" aria-labelledby="destination-heading">
+      <h2 id="destination-heading" class="h5 mb-3">Choose destination program</h2>
+      <form th:action="@{/students/{id}/transfers/new(id=${student.id})}" method="get">
+        <input type="hidden" name="admissionId" th:value="${admissionId}">
+        <label for="destinationProgramPicker" class="form-label">Destination program</label>
+        <select id="destinationProgramPicker" name="destinationProgramId"
+                class="form-select" required>
+          <option value="">Select a program</option>
+          <option th:each="program : ${eligiblePrograms}" th:value="${program.id}"
+                  th:selected="${program.id == selectedProgramId}"
+                  th:text="${program.code + ' — ' + program.name}"></option>
+        </select>
+        <button type="submit" class="btn btn-outline-primary mt-3">Show active periods</button>
+      </form>
+    </section>
+
+    <div class="alert alert-info" role="note"
+         th:if="${selectedProgramId != null and #lists.isEmpty(eligiblePeriods)}">
+      No active academic-period associations are configured for that program.
+      An administrator must configure them before transfer.
+    </div>
+
+    <section class="form-card student-form-card"
+             th:if="${selectedProgramId != null and !#lists.isEmpty(eligiblePeriods)}"
+             aria-labelledby="transfer-details-heading">
+      <h2 id="transfer-details-heading" class="h5 mb-3">Confirm transfer</h2>
+      <p>Select at least one active period. No periods will be selected automatically.</p>
+      <form th:action="@{/students/{id}/transfers(id=${student.id})}"
+            th:object="${transferForm}" method="post">
+        <input type="hidden" name="admissionId" th:value="${admissionId}">
+        <input type="hidden" th:field="*{destinationProgramId}">
+        <fieldset class="mb-3">
+          <legend class="form-label">Destination academic periods</legend>
+          <div class="form-check mb-2" th:each="period : ${eligiblePeriods}">
+            <input class="form-check-input" type="checkbox"
+                   th:field="*{academicPeriodIds}" th:value="${period.id}"
+                   th:id="${'period-' + period.id}">
+            <label class="form-check-label" th:for="${'period-' + period.id}"
+                   th:text="${period.name}"></label>
+          </div>
+          <div class="text-danger" role="alert"
+               th:if="${#fields.hasErrors('academicPeriodIds')}"
+               th:errors="*{academicPeriodIds}"></div>
+        </fieldset>
+        <div class="mb-3">
+          <label for="reason" class="form-label">Reason for transfer</label>
+          <textarea id="reason" th:field="*{reason}" class="form-control"
+                    rows="4" maxlength="4000" required></textarea>
+          <div class="invalid-feedback" th:if="${#fields.hasErrors('reason')}"
+               th:errors="*{reason}"></div>
+        </div>
+        <div class="text-danger mb-3" role="alert"
+             th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+        <button type="submit" class="btn btn-primary">Complete transfer</button>
+      </form>
+    </section>
+    <p class="mt-3"><a th:href="@{/students/{id}/enrollments(id=${student.id})}">Cancel</a></p>
+  </main>
+</div>
+</body>
+</html>

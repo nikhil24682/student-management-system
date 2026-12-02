@@ -62,8 +62,11 @@ public class Student {
     @NotNull(message = "Admission Date is required")
     @DateTimeFormat(pattern = "yyyy-MM-dd")
     private LocalDate admissionDate;
-    @NotBlank(message = "Status is required")
+    @Column(length = 50)
     private String status;
+
+    @Column(name = "legacy_status")
+    private String legacyStatus;
 
     public Student() {
     }
@@ -177,5 +180,9 @@ public class Student {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getLegacyStatus() {
+        return legacyStatus;
     }
 }

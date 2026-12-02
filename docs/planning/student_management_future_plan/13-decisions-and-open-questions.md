@@ -97,6 +97,16 @@ Technical choices requiring confirmation:
 - Owner: Project owner (format, year source, branch source, and counter scope); implementation default (syntax, case normalization, minimum suffix width).
 - Affected documents/modules: V4 migration, `Student`, `StudentServiceImpl`, `StudentNumberSequenceRepository`, student forms/list, REST DTOs, tests, and current-state documentation.
 
+### D-021 — Atomic course transfer
+- Status: Approved by the project owner in conversation.
+- Date: 2026-12-02
+- Context: A program transfer can affect the current Admission and several student/period enrollments; partial completion would leave inconsistent academic history.
+- Decision: A transfer must include at least one explicitly selected destination academic period. Every selected period and its Program–period association must be active and belong to the active destination Program. Validate all conflicts before modifying records. In one transaction, withdraw the applicable source enrollments, create the selected destination enrollments, update the current Admission to the destination Program, and record transfer history. Any failure must roll back the entire transfer.
+- Rationale: Prevents implicit period selection, invalid destination combinations, and partially applied transfers.
+- Consequences: Do not start transfer writes until all selections and conflicts have passed validation. Keep the existing Program, period, and enrollment model; do not introduce a separate transfer framework.
+- Owner: Project owner.
+- Affected documents/modules: Part 4 of the student lifecycle plan, `CourseTransferService`, transfer controller/forms, Admission and Enrollment entities, V5 migration, and workflow verification.
+
 ## 4. Decision status template
 
 ```markdown

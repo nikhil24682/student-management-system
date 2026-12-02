@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.studentmanagement.entity.Student;
+import com.studentmanagement.entity.Admission;
 import com.studentmanagement.exception.EnrollmentConflictException;
 import com.studentmanagement.service.AcademicCatalogService;
+import com.studentmanagement.service.AdmissionService;
 import com.studentmanagement.service.EnrollmentService;
 import com.studentmanagement.service.StudentService;
 
@@ -23,13 +25,16 @@ public class EnrollmentController {
     private final EnrollmentService enrollmentService;
     private final StudentService studentService;
     private final AcademicCatalogService catalogService;
+    private final AdmissionService admissionService;
 
     public EnrollmentController(EnrollmentService enrollmentService,
                                 StudentService studentService,
-                                AcademicCatalogService catalogService) {
+                                AcademicCatalogService catalogService,
+                                AdmissionService admissionService) {
         this.enrollmentService = enrollmentService;
         this.studentService = studentService;
         this.catalogService = catalogService;
+        this.admissionService = admissionService;
     }
 
     @GetMapping("/students/{studentId}/enrollments")
@@ -49,7 +54,7 @@ public class EnrollmentController {
             return "enrollments";
         }
         try {
-            enrollmentService.enroll(studentId, form.getProgramId(), form.getAcademicPeriodId());
+            enrollmentService.enroll(studentId, form.getAcademicPeriodId());
         } catch (EnrollmentConflictException exception) {
             result.reject("enrollment", exception.getMessage());
             populatePage(studentId, model);
@@ -64,9 +69,13 @@ public class EnrollmentController {
         model.addAttribute("studentId", student.getId());
         model.addAttribute("studentName", student.getName());
         model.addAttribute("studentNumber", student.getStudentNumber());
+        Admission currentAdmission = admissionService.getAdmissions(studentId).stream()
+                .findFirst().orElse(null);
+        model.addAttribute("currentAdmission", currentAdmission);
         model.addAttribute("enrollments", enrollmentService.getStudentEnrollments(studentId));
-        model.addAttribute("programs", catalogService.getActivePrograms());
-        model.addAttribute("academicPeriods", catalogService.getActiveAcademicPeriods());
+        model.addAttribute("academicPeriods",
+                currentAdmission == null ? java.util.List.of()
+                        : enrollmentService.getAvailablePeriods(studentId));
         if (!model.containsAttribute("enrollmentForm")) {
             model.addAttribute("enrollmentForm", new EnrollmentForm());
         }

@@ -16,9 +16,14 @@ public record StudentResponse(
         String address,
         LocalDate dateOfBirth,
         LocalDate admissionDate,
-        String status) {
+        String status,
+        String admissionNumber) {
 
     public static StudentResponse from(Student student) {
+        return from(student, null);
+    }
+
+    public static StudentResponse from(Student student, String admissionNumber) {
         return new StudentResponse(
                 student.getId(),
                 student.getName(),
@@ -31,6 +36,7 @@ public record StudentResponse(
                 student.getAddress(),
                 student.getDateOfBirth(),
                 student.getAdmissionDate(),
-                student.getStatus());
+                student.getStatus(),
+                admissionNumber);
     }
 }

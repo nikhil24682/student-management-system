@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Student lifecycle')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Student lifecycle</h1>
+      <p>Student: <strong th:text="${student.name}"></strong> —
+        current status: <strong th:text="${student.status != null ? student.status : 'Needs review'}"></strong></p>
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+
+    <section class="form-card student-form-card mb-4"
+             sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')"
+             aria-labelledby="student-transition-heading">
+      <h2 id="student-transition-heading" class="h5 mb-3">Student status</h2>
+      <form th:if="${student.status == null}"
+            th:action="@{/students/{id}/status-review(id=${studentId})}"
+            th:object="${studentReviewForm}" method="post">
+        <p>Legacy status was preserved as
+          <strong th:text="${student.legacyStatus != null ? student.legacyStatus : '(blank)'}"></strong>.
+          Confirm the correct current status before any lifecycle transition. This review will not create historical transitions.
+        </p>
+        <div class="mb-3">
+          <label for="reviewStatus" class="form-label">Verified status</label>
+          <select id="reviewStatus" th:field="*{statusCode}" class="form-select" required>
+            <option value="">Select verified status</option>
+            <option th:each="status : ${activeStatuses}" th:value="${status.code}"
+                    th:text="${status.name}"></option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label for="reviewReason" class="form-label">Review reason</label>
+          <textarea id="reviewReason" th:field="*{reason}" class="form-control"
+                    rows="3" maxlength="4000" required></textarea>
+        </div>
+        <div class="text-danger mb-3" role="alert"
+             th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+        <button type="submit" class="btn btn-primary">Record manual review</button>
+      </form>
+
+      <form th:if="${student.status != null}"
+            th:action="@{/students/{id}/lifecycle-transitions(id=${studentId})}"
+            th:object="${studentTransitionForm}" method="post">
+        <div class="row g-3">
+          <div class="col-12 col-md-4">
+            <label for="targetStudentStatus" class="form-label">New status</label>
+            <select id="targetStudentStatus" th:field="*{targetStatusCode}"
+                    class="form-select" required>
+              <option value="">Select a permitted transition</option>
+              <option th:each="rule : ${studentTransitions}"
+                      th:value="${rule.toStatus.code}"
+                      th:text="${rule.toStatus.name}"></option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="studentEffectiveAt" class="form-label">Effective time (optional)</label>
+            <input id="studentEffectiveAt" type="datetime-local"
+                   th:field="*{effectiveAt}" class="form-control">
+            <div class="form-text">Times use the configured institution time zone and are stored in UTC.</div>
+          </div>
+          <div class="col-12">
+            <label for="studentReason" class="form-label">Reason</label>
+            <textarea id="studentReason" th:field="*{reason}" class="form-control"
+                      rows="3" maxlength="4000"></textarea>
+          </div>
+        </div>
+        <div class="text-danger my-3" role="alert"
+             th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+        <button type="submit" class="btn btn-primary mt-3">Apply or schedule transition</button>
+      </form>
+    </section>
+
+    <section class="table-card mb-4" aria-labelledby="student-history-heading">
+      <div class="table-toolbar"><h2 id="student-history-heading">Student status history</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Student status history">
+          <thead><tr><th scope="col">Previous</th><th scope="col">New</th>
+            <th scope="col">Effective (UTC)</th><th scope="col">Recorded (UTC)</th>
+            <th scope="col">Actor</th><th scope="col">Reason</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(studentHistory)}">
+              <td colspan="6" class="text-center text-muted py-4">
+                No lifecycle history is recorded. Legacy rows were not assigned fabricated history.
+              </td>
+            </tr>
+            <tr th:each="entry : ${studentHistory}">
+              <td th:text="${entry.previousStatusName != null ? entry.previousStatusName : '—'}"></td>
+              <td th:text="${entry.newStatusName}"></td>
+              <td th:text="${entry.effectiveAtUtc}"></td>
+              <td th:text="${entry.recordedAtUtc}"></td>
+              <td th:text="${entry.actor != null ? entry.actor.username : 'System'}"></td>
+              <td th:text="${entry.reason != null ? entry.reason : '—'}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card mb-4" aria-labelledby="enrollment-status-heading">
+      <div class="table-toolbar"><h2 id="enrollment-status-heading">Enrollment statuses</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Enrollment lifecycle actions">
+          <thead><tr><th scope="col">Program</th><th scope="col">Period</th>
+            <th scope="col">Current status</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(enrollments)}">
+              <td colspan="4" class="text-center text-muted py-4">No enrollment records.</td>
+            </tr>
+            <tr th:each="enrollment : ${enrollments}">
+              <td th:text="${enrollment.programCode + ' — ' + enrollment.programName}"></td>
+              <td th:text="${enrollment.academicPeriodName}"></td>
+              <td th:text="${enrollment.status != null ? enrollment.status : 'Needs review'}"></td>
+              <td sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')">
+                <form th:if="${enrollment.status == null}"
+                      th:action="@{/students/{studentId}/enrollments/{enrollmentId}/status-review(studentId=${studentId},enrollmentId=${enrollment.id})}"
+                      method="post">
+                  <label class="form-label" th:for="${'legacy-status-' + enrollment.id}">
+                    Verify legacy enrollment status
+                  </label>
+                  <select class="form-select form-select-sm mb-2"
+                          name="statusCode" th:id="${'legacy-status-' + enrollment.id}" required>
+                    <option value="">Select status</option>
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="ON_HOLD">ON_HOLD</option>
+                    <option value="COMPLETED">COMPLETED</option>
+                    <option value="WITHDRAWN">WITHDRAWN</option>
+                    <option value="CANCELLED">CANCELLED</option>
+                  </select>
+                  <input class="form-control form-control-sm mb-2" name="reason"
+                         placeholder="Review reason" required maxlength="4000">
+                  <button type="submit" class="btn btn-outline-primary btn-sm">Record review</button>
+                </form>
+                <form th:if="${enrollment.status != null}"
+                      th:action="@{/students/{studentId}/enrollments/{enrollmentId}/lifecycle-transitions(studentId=${studentId},enrollmentId=${enrollment.id})}"
+                      method="post">
+                  <select class="form-select form-select-sm mb-2" name="targetStatusCode" required>
+                    <option value="">Select transition</option>
+                    <option th:each="rule : ${enrollmentTransitions.get(enrollment.id)}"
+                            th:value="${rule.toStatusCode}" th:text="${rule.toStatusCode}"></option>
+                  </select>
+                  <input class="form-control form-control-sm mb-2" type="datetime-local"
+                         name="effectiveAt">
+                  <input class="form-control form-control-sm mb-2" name="reason"
+                         placeholder="Reason if required" maxlength="4000">
+                  <button type="submit" class="btn btn-outline-primary btn-sm">Apply or schedule</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card mb-4" aria-labelledby="enrollment-history-heading">
+      <div class="table-toolbar"><h2 id="enrollment-history-heading">Enrollment lifecycle history</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Enrollment lifecycle history">
+          <thead><tr><th scope="col">Program</th><th scope="col">Period</th>
+            <th scope="col">Previous</th><th scope="col">New</th>
+            <th scope="col">Effective (UTC)</th><th scope="col">Actor</th><th scope="col">Reason</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(enrollmentHistory)}">
+              <td colspan="7" class="text-center text-muted py-4">No enrollment status history is recorded.</td>
+            </tr>
+            <tr th:each="entry : ${enrollmentHistory}">
+              <td th:text="${entry.programCodeSnapshot + ' — ' + entry.programNameSnapshot}"></td>
+              <td th:text="${entry.academicPeriodSnapshot}"></td>
+              <td th:text="${entry.previousStatusName != null ? entry.previousStatusName : '—'}"></td>
+              <td th:text="${entry.newStatusName}"></td>
+              <td th:text="${entry.effectiveAtUtc}"></td>
+              <td th:text="${entry.actor != null ? entry.actor.username : 'System'}"></td>
+              <td th:text="${entry.reason != null ? entry.reason : '—'}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <p><a th:href="@{/students}">Back to students</a></p>
+  </main>
+</div>
+</body>
+</html>

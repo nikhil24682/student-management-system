@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Student lifecycle statuses')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Student lifecycle statuses</h1>
+      <p>Built-in statuses and transition rules are protected. Custom definitions can be deactivated but not deleted.</p>
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+    <div class="row g-4 mb-4">
+      <section class="col-12 col-lg-6" aria-labelledby="add-status-heading">
+        <div class="form-card">
+          <h2 id="add-status-heading" class="h5 mb-3">Add custom status</h2>
+          <form th:action="@{/admin/lifecycle/statuses}"
+                th:object="${statusForm}" method="post">
+            <div class="mb-3">
+              <label for="statusName" class="form-label">Name</label>
+              <input id="statusName" th:field="*{name}" class="form-control"
+                     maxlength="100" required
+                     th:classappend="${#fields.hasErrors('name')} ? ' is-invalid'">
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}"
+                   th:errors="*{name}"></div>
+            </div>
+            <div class="mb-3">
+              <label for="statusDescription" class="form-label">Description</label>
+              <textarea id="statusDescription" th:field="*{description}"
+                        class="form-control" rows="3" maxlength="255" required></textarea>
+              <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}"
+                   th:errors="*{description}"></div>
+            </div>
+            <div class="text-danger mb-3" role="alert"
+                 th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+            <button type="submit" class="btn btn-primary">Add status</button>
+          </form>
+        </div>
+      </section>
+      <section class="col-12 col-lg-6" aria-labelledby="add-transition-heading">
+        <div class="form-card">
+          <h2 id="add-transition-heading" class="h5 mb-3">Add custom transition</h2>
+          <form th:action="@{/admin/lifecycle/statuses/transitions}"
+                th:object="${transitionForm}" method="post">
+            <div class="mb-3">
+              <label for="fromStatusCode" class="form-label">From</label>
+              <select id="fromStatusCode" th:field="*{fromStatusCode}"
+                      class="form-select" required>
+                <option value="">Select current status</option>
+                <option th:each="status : ${statuses}" th:value="${status.code}"
+                        th:text="${status.name + (status.active ? '' : ' (inactive)')}"></option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label for="toStatusCode" class="form-label">To</label>
+              <select id="toStatusCode" th:field="*{toStatusCode}"
+                      class="form-select" required>
+                <option value="">Select destination status</option>
+                <option th:each="status : ${statuses}" th:if="${status.active}"
+                        th:value="${status.code}" th:text="${status.name}"></option>
+              </select>
+            </div>
+            <div class="form-check mb-3">
+              <input id="reasonRequired" type="checkbox" th:field="*{reasonRequired}"
+                     class="form-check-input">
+              <label for="reasonRequired" class="form-check-label">Require a reason</label>
+            </div>
+            <div class="text-danger mb-3" role="alert"
+                 th:if="${#fields.hasGlobalErrors()}" th:errors="*{global}"></div>
+            <button type="submit" class="btn btn-primary">Add transition</button>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <section class="table-card mb-4" aria-labelledby="status-list-heading">
+      <div class="table-toolbar"><h2 id="status-list-heading">Status definitions</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Student status definitions">
+          <thead><tr><th scope="col">Code</th><th scope="col">Name</th>
+            <th scope="col">Description</th><th scope="col">Type</th>
+            <th scope="col">State</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr th:each="status : ${statuses}">
+              <td th:text="${status.code}"></td>
+              <td th:text="${status.name}"></td>
+              <td th:text="${status.description}"></td>
+              <td th:text="${status.builtIn ? 'Built-in' : 'Custom'}"></td>
+              <td th:text="${status.active ? 'Active' : 'Inactive'}"></td>
+              <td>
+                <form th:if="${!status.builtIn and status.active}"
+                      th:action="@{/admin/lifecycle/statuses/{code}/deactivate(code=${status.code})}"
+                      method="post">
+                  <button type="submit" class="btn btn-outline-secondary btn-sm">Deactivate</button>
+                </form>
+                <span th:if="${status.builtIn or !status.active}" class="text-muted">Protected</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card" aria-labelledby="transition-list-heading">
+      <div class="table-toolbar"><h2 id="transition-list-heading">Transition rules</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Student status transition rules">
+          <thead><tr><th scope="col">From</th><th scope="col">To</th>
+            <th scope="col">Reason</th><th scope="col">Mode</th>
+            <th scope="col">Type</th><th scope="col">State</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr th:each="rule : ${rules}">
+              <td th:text="${rule.fromStatus.name}"></td>
+              <td th:text="${rule.toStatus.name}"></td>
+              <td th:text="${rule.reasonRequired ? 'Required' : 'Optional'}"></td>
+              <td th:text="${rule.transitionMode}"></td>
+              <td th:text="${rule.builtIn ? 'Built-in' : 'Custom'}"></td>
+              <td th:text="${rule.active ? 'Active' : 'Inactive'}"></td>
+              <td>
+                <form th:if="${!rule.builtIn and rule.active}"
+                      th:action="@{/admin/lifecycle/statuses/transitions/{from}/{to}/deactivate(from=${rule.fromStatus.code},to=${rule.toStatus.code})}"
+                      method="post">
+                  <button type="submit" class="btn btn-outline-secondary btn-sm">Deactivate</button>
+                </form>
+                <span th:if="${rule.builtIn or !rule.active}" class="text-muted">Protected</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

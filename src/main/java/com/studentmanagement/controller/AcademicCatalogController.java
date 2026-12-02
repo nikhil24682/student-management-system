@@ -27,8 +27,7 @@ public class AcademicCatalogController {
 
     @GetMapping("/programs")
     public String programs(Model model) {
-        model.addAttribute("programs", catalogService.getPrograms());
-        model.addAttribute("programForm", new ProgramForm());
+        populatePrograms(model);
         return "admin/programs";
     }
 
@@ -38,17 +37,63 @@ public class AcademicCatalogController {
                              Model model,
                              RedirectAttributes redirectAttributes) {
         if (result.hasErrors()) {
-            model.addAttribute("programs", catalogService.getPrograms());
+            populatePrograms(model);
             return "admin/programs";
         }
         try {
-            catalogService.addProgram(form.getCode(), form.getName());
+            catalogService.addProgram(form.getCode(), form.getName(), form.getBranchCode());
         } catch (DuplicateValueException exception) {
             result.rejectValue(exception.getField(), "duplicate", exception.getMessage());
-            model.addAttribute("programs", catalogService.getPrograms());
+            populatePrograms(model);
             return "admin/programs";
         }
         redirectAttributes.addFlashAttribute("successMessage", "Program added.");
+        return "redirect:/admin/programs";
+    }
+
+    @PostMapping("/programs/{id}/branch-code")
+    public String updateProgramBranchCode(@PathVariable Integer id,
+                                          @org.springframework.web.bind.annotation.RequestParam
+                                                  String branchCode,
+                                          RedirectAttributes redirectAttributes) {
+        try {
+            catalogService.updateProgramBranchCode(id, branchCode);
+            redirectAttributes.addFlashAttribute("successMessage", "Program branch code updated.");
+        } catch (DuplicateValueException exception) {
+            redirectAttributes.addFlashAttribute("errorMessage", exception.getMessage());
+        }
+        return "redirect:/admin/programs";
+    }
+
+    @PostMapping("/program-academic-periods")
+    public String addProgramAcademicPeriod(
+            @Valid @ModelAttribute("programAcademicPeriodForm")
+                    ProgramAcademicPeriodForm form,
+            BindingResult result,
+            Model model,
+            RedirectAttributes redirectAttributes) {
+        if (result.hasErrors()) {
+            populatePrograms(model);
+            return "admin/programs";
+        }
+        try {
+            catalogService.addProgramAcademicPeriod(
+                    form.getProgramId(), form.getAcademicPeriodId());
+        } catch (DuplicateValueException exception) {
+            result.rejectValue(exception.getField(), "duplicate", exception.getMessage());
+            populatePrograms(model);
+            return "admin/programs";
+        }
+        redirectAttributes.addFlashAttribute("successMessage", "Program period association added.");
+        return "redirect:/admin/programs";
+    }
+
+    @PostMapping("/program-academic-periods/{id}/toggle-active")
+    public String toggleProgramAcademicPeriod(@PathVariable Integer id,
+                                               RedirectAttributes redirectAttributes) {
+        catalogService.toggleProgramAcademicPeriod(id);
+        redirectAttributes.addFlashAttribute("successMessage",
+                "Program period association status updated.");
         return "redirect:/admin/programs";
     }
 
@@ -93,5 +138,17 @@ public class AcademicCatalogController {
         catalogService.toggleAcademicPeriodActive(id);
         redirectAttributes.addFlashAttribute("successMessage", "Academic period status updated.");
         return "redirect:/admin/academic-periods";
+    }
+
+    private void populatePrograms(Model model) {
+        model.addAttribute("programs", catalogService.getPrograms());
+        model.addAttribute("academicPeriods", catalogService.getAcademicPeriods());
+        model.addAttribute("programAcademicPeriods", catalogService.getAllProgramAcademicPeriods());
+        if (!model.containsAttribute("programForm")) {
+            model.addAttribute("programForm", new ProgramForm());
+        }
+        if (!model.containsAttribute("programAcademicPeriodForm")) {
+            model.addAttribute("programAcademicPeriodForm", new ProgramAcademicPeriodForm());
+        }
     }
 }

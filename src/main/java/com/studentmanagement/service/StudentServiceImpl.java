@@ -7,12 +7,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.studentmanagement.entity.Student;
+import com.studentmanagement.entity.Program;
 import com.studentmanagement.exception.InvalidBranchCodeException;
+import com.studentmanagement.exception.LifecycleConflictException;
 import com.studentmanagement.exception.StudentNotFoundException;
 import com.studentmanagement.exception.StudentHasEnrollmentsException;
 import com.studentmanagement.repository.EnrollmentRepository;
 import com.studentmanagement.repository.StudentRepository;
 import com.studentmanagement.repository.StudentNumberSequenceRepository;
+import com.studentmanagement.repository.ProgramRepository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,13 +27,19 @@ public class StudentServiceImpl implements StudentService {
     private final StudentRepository studentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final StudentNumberSequenceRepository studentNumberSequenceRepository;
+    private final ProgramRepository programRepository;
+    private final AdmissionService admissionService;
 
     public StudentServiceImpl(StudentRepository studentRepository,
                               EnrollmentRepository enrollmentRepository,
-                              StudentNumberSequenceRepository studentNumberSequenceRepository) {
+                              StudentNumberSequenceRepository studentNumberSequenceRepository,
+                              ProgramRepository programRepository,
+                              AdmissionService admissionService) {
         this.studentRepository = studentRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.studentNumberSequenceRepository = studentNumberSequenceRepository;
+        this.programRepository = programRepository;
+        this.admissionService = admissionService;
     }
 
     @Override
@@ -39,8 +48,30 @@ public class StudentServiceImpl implements StudentService {
         if (student.getId() != null) {
             return updateStudent(student);
         }
+        throw new LifecycleConflictException(
+                "Select an active program with a configured branch code for the new admission.");
+    }
+
+    @Override
+    @Transactional
+    public Student saveStudent(Student student, Integer initialProgramId) {
+        if (student.getId() != null) {
+            return updateStudent(student);
+        }
+        if (initialProgramId == null) {
+            throw new LifecycleConflictException(
+                    "Select an active program with a configured branch code.");
+        }
+        Program program = programRepository.findById(initialProgramId)
+                .filter(Program::isActive)
+                .filter(candidate -> candidate.getBranchCode() != null)
+                .orElseThrow(() -> new LifecycleConflictException(
+                        "Select an active program with a configured branch code."));
         assignStudentNumber(student, student.getBranchCode());
-        return studentRepository.saveAndFlush(student);
+        student.setStatus("ACTIVE");
+        Student saved = studentRepository.saveAndFlush(student);
+        admissionService.createInitialAdmission(saved, initialProgramId);
+        return saved;
     }
 
     @Override
@@ -54,8 +85,6 @@ public class StudentServiceImpl implements StudentService {
         existing.setCourse(student.getCourse());
         existing.setAddress(student.getAddress());
         existing.setDateOfBirth(student.getDateOfBirth());
-        existing.setAdmissionDate(student.getAdmissionDate());
-        existing.setStatus(student.getStatus());
         if (existing.getStudentNumber() == null) {
             assignStudentNumber(existing, student.getBranchCode());
         }
@@ -109,18 +138,21 @@ public class StudentServiceImpl implements StudentService {
     
     @Override
     public long getActiveStudents() {
-        return studentRepository.countByStatus("Active");
+        return studentRepository.countByStatus("ACTIVE");
     }
     
     @Override
     public long getInactiveStudents() {
-        return studentRepository.countByStatus("Inactive");
+        return studentRepository.countByStatus("INACTIVE");
     }
 
     private void assignStudentNumber(Student student, String submittedBranchCode) {
         if (submittedBranchCode == null
                 || !submittedBranchCode.trim().matches("[A-Za-z0-9]{2,8}")) {
             throw new InvalidBranchCodeException();
+        }
+        if (student.getAdmissionDate() == null) {
+            throw new LifecycleConflictException("An admission date is required.");
         }
 
         String branchCode = submittedBranchCode.trim().toUpperCase(Locale.ROOT);

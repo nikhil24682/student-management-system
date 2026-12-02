@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <th:block th:replace="~{fragments/layout :: head('Lifecycle actions')}"/>
+</head>
+<body>
+<div class="app-shell">
+  <th:block th:replace="~{fragments/layout :: shell('students')}"/>
+  <main class="main-content" id="main-content" tabindex="-1">
+    <div class="page-header">
+      <h1>Lifecycle actions</h1>
+      <p>Review requests, scheduled changes, and execution failures.</p>
+    </div>
+    <div th:if="${successMessage}" class="alert alert-success" role="status"
+         th:text="${successMessage}"></div>
+    <div th:if="${errorMessage}" class="alert alert-danger" role="alert"
+         th:text="${errorMessage}"></div>
+
+    <section class="table-card mb-4" aria-labelledby="pending-heading">
+      <div class="table-toolbar"><h2 id="pending-heading">Pending approval</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Lifecycle requests pending approval">
+          <thead><tr><th scope="col">Student</th><th scope="col">Subject</th>
+            <th scope="col">Transition</th><th scope="col">Effective (UTC)</th>
+            <th scope="col">Requested by</th><th scope="col">Reason</th>
+            <th scope="col">Decision</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(pendingActions)}">
+              <td colspan="7" class="text-center text-muted py-4">No requests need approval.</td>
+            </tr>
+            <tr th:each="action : ${pendingActions}">
+              <td th:text="${action.student.name}"></td>
+              <td th:text="${action.subjectType}"></td>
+              <td th:text="${action.previousStatusCode + ' → ' + action.targetStatusCode}"></td>
+              <td th:text="${action.effectiveAtUtc}"></td>
+              <td th:text="${action.requestedBy.username}"></td>
+              <td th:text="${action.reason != null ? action.reason : '—'}"></td>
+              <td>
+                <div class="d-flex flex-column gap-2">
+                  <form th:action="@{/lifecycle/actions/{id}/approve(id=${action.id})}"
+                        method="post" sec:authorize="hasRole('ADMIN')">
+                    <label class="visually-hidden" th:for="${'approval-reason-' + action.id}">
+                      Approval reason
+                    </label>
+                    <input class="form-control form-control-sm mb-1"
+                           name="reason" th:id="${'approval-reason-' + action.id}"
+                           placeholder="Optional approval note">
+                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                  </form>
+                  <form th:action="@{/lifecycle/actions/{id}/reject(id=${action.id})}"
+                        method="post" sec:authorize="hasRole('ADMIN')">
+                    <label class="visually-hidden" th:for="${'rejection-reason-' + action.id}">
+                      Rejection reason
+                    </label>
+                    <input class="form-control form-control-sm mb-1"
+                           name="reason" th:id="${'rejection-reason-' + action.id}"
+                           placeholder="Rejection reason" required>
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card mb-4" aria-labelledby="scheduled-heading">
+      <div class="table-toolbar"><h2 id="scheduled-heading">Scheduled transitions</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Scheduled lifecycle transitions">
+          <thead><tr><th scope="col">Student</th><th scope="col">Subject</th>
+            <th scope="col">Transition</th><th scope="col">Effective (UTC)</th>
+            <th scope="col">Requested by</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(scheduledActions)}">
+              <td colspan="6" class="text-center text-muted py-4">No scheduled transitions.</td>
+            </tr>
+            <tr th:each="action : ${scheduledActions}">
+              <td th:text="${action.student.name}"></td>
+              <td th:text="${action.subjectType}"></td>
+              <td th:text="${action.previousStatusCode + ' → ' + action.targetStatusCode}"></td>
+              <td th:text="${action.effectiveAtUtc}"></td>
+              <td th:text="${action.requestedBy.username}"></td>
+              <td>
+                <form th:action="@{/lifecycle/actions/{id}/reschedule(id=${action.id})}"
+                      method="post" class="mb-2">
+                  <label class="visually-hidden" th:for="${'effective-at-' + action.id}">
+                    New effective time
+                  </label>
+                  <input class="form-control form-control-sm mb-1" type="datetime-local"
+                         name="effectiveAt" th:id="${'effective-at-' + action.id}" required>
+                  <label class="visually-hidden" th:for="${'new-reason-' + action.id}">
+                    Updated reason
+                  </label>
+                  <input class="form-control form-control-sm mb-1" name="reason"
+                         th:id="${'new-reason-' + action.id}" th:value="${action.reason}"
+                         placeholder="Reason if required">
+                  <button type="submit" class="btn btn-outline-primary btn-sm">Reschedule</button>
+                </form>
+                <form th:action="@{/lifecycle/actions/{id}/cancel(id=${action.id})}"
+                      method="post">
+                  <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="table-card" aria-labelledby="failed-heading">
+      <div class="table-toolbar"><h2 id="failed-heading">Failed transitions</h2></div>
+      <div class="table-responsive">
+        <table class="table" aria-label="Failed lifecycle transitions">
+          <thead><tr><th scope="col">Student</th><th scope="col">Subject</th>
+            <th scope="col">Transition</th><th scope="col">Effective (UTC)</th>
+            <th scope="col">Failure</th></tr></thead>
+          <tbody>
+            <tr th:if="${#lists.isEmpty(failedActions)}">
+              <td colspan="5" class="text-center text-muted py-4">No failed transitions.</td>
+            </tr>
+            <tr th:each="action : ${failedActions}">
+              <td th:text="${action.student.name}"></td>
+              <td th:text="${action.subjectType}"></td>
+              <td th:text="${action.previousStatusCode + ' → ' + action.targetStatusCode}"></td>
+              <td th:text="${action.effectiveAtUtc}"></td>
+              <td th:text="${action.failureReason}"></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

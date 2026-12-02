@@ -39,6 +39,13 @@ The existing student and account records are valuable data. Preserve current wor
 - Branch-code syntax is currently a simple implementation default: 2–8 alphanumeric characters, stored uppercase. The suffix has at least two digits and grows beyond 99 without a cap.
 - Verification passed: all 30 Maven tests passed against an isolated MySQL database; the local Compose database was backed up and restore-tested before V4, V4 applied, Hibernate schema validation passed, and the login endpoint returned HTTP 200. This does not certify any other deployment database.
 
+## Part 4 progress
+
+- **Implementation in progress; not verified or ready to apply.** The working tree adds V5 and initial admission/readmission, program transfer, enrollment status, lifecycle transition/history, approval, scheduling, and legacy status-review workflows.
+- Profile creation now requires an active admission program and a Registrar-entered branch code for the student number. Admissions receive a separate generated number. Transfers require explicit destination periods and are implemented as one transaction; see approved decision D-021.
+- The V5 migration has not been applied. In particular, its built-in student/enrollment status-transition seeds must not be treated as approved until the exact state and transition rules are confirmed in [the decision log](./student_management_future_plan/13-decisions-and-open-questions.md).
+- Archive/restore behavior and retention rules remain unresolved and are not implemented. Comprehensive regression tests, including the deferred Part 0 regression work, remain assigned to final stabilization; implementation verification (compile, migration/schema validation, and focused workflow checks) is still required before Part 4 can be called complete.
+
 ## Product boundary
 
 ### Included, delivered incrementally
@@ -156,16 +163,18 @@ Each part should be a separately reviewable pull request or implementation miles
 - Existing records retain their identifiers and mapped values.
 - Validation and authorization behavior is covered in tests.
 
-### Part 4 — Enrollment operations and lifecycle history
+### Part 4 — Admissions, enrollment operations, and lifecycle history
 
 **Purpose:** Track changes over time rather than overwriting a single free-text status.
 
 **Work**
 
+- Create a distinct Admission record and admission number for initial admission and approved re-admission; do not overwrite the student's original profile admission date or student number.
+- Implement program transfers only with one or more explicitly selected destination periods. Validate every selected period/association and every conflict before changing data; withdraw source enrollments, create destination enrollments, update the current Admission, and record transfer history atomically.
 - Implement only the approved student and enrollment states and transition rules.
 - Record each critical lifecycle transition with student/enrollment reference, previous and new state, effective date, actor, timestamp, and required reason where policy says so.
 - Keep student-level lifecycle distinct from term/program enrollment status if the approved model requires both.
-- Provide explicit operations for the approved initial transitions; do not permit arbitrary status edits through generic profile updates.
+- Provide explicit operations for approved transitions, request/approval, and scheduled effective dates where required; do not permit arbitrary status edits through generic profile updates.
 - Define archive/restore behavior and ensure archived records remain discoverable only to authorized users.
 
 **Exit criteria**

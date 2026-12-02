@@ -20,6 +20,15 @@
 
     <div th:if="${successMessage}" class="alert alert-success" role="status"
          th:text="${successMessage}"></div>
+    <div class="mb-3" th:if="${currentAdmission != null}"
+         sec:authorize="hasAnyRole('ADMIN', 'REGISTRAR')">
+      <a class="btn btn-outline-primary btn-sm"
+         th:href="@{/students/{id}/admissions(id=${studentId})}">Admission history</a>
+      <a class="btn btn-outline-secondary btn-sm"
+         th:href="@{/students/{id}/transfers/new(id=${studentId}, admissionId=${currentAdmission.id})}">
+        Transfer course
+      </a>
+    </div>
 
     <section class="table-card mb-4" aria-labelledby="enrollment-list-heading">
       <div class="table-toolbar">
@@ -28,18 +37,20 @@
       <div class="table-responsive">
         <table class="table" aria-label="Student enrollment history">
           <thead>
-            <tr><th scope="col">Program code</th><th scope="col">Program</th>
-              <th scope="col">Academic period</th><th scope="col">Enrolled on</th></tr>
+            <tr><th scope="col">Admission</th><th scope="col">Program code</th><th scope="col">Program</th>
+              <th scope="col">Academic period</th><th scope="col">Enrolled on</th><th scope="col">Status</th></tr>
           </thead>
           <tbody>
             <tr th:each="enrollment : ${enrollments}">
+              <td th:text="${enrollment.admissionNumber != null ? enrollment.admissionNumber : 'Legacy'}"></td>
               <td th:text="${enrollment.programCode}"></td>
               <td th:text="${enrollment.programName}"></td>
               <td th:text="${enrollment.academicPeriodName}"></td>
               <td th:text="${enrollment.enrolledOn}"></td>
+              <td th:text="${enrollment.status != null ? enrollment.status : 'Needs review'}"></td>
             </tr>
             <tr th:if="${#lists.isEmpty(enrollments)}">
-              <td colspan="4" class="text-center text-muted py-4">
+              <td colspan="6" class="text-center text-muted py-4">
                 This student has no enrollments yet.
               </td>
             </tr>
@@ -52,25 +63,18 @@
              class="form-card student-form-card" aria-labelledby="add-enrollment-heading">
       <h2 id="add-enrollment-heading" class="h5 mb-3">Add enrollment</h2>
       <div class="alert alert-info" role="note"
-           th:if="${#lists.isEmpty(programs) or #lists.isEmpty(academicPeriods)}">
-        An administrator must add an active program and academic period before enrollment.
+           th:if="${currentAdmission == null}">
+        This legacy student has no verified Admission. Review and create the Admission record before enrollment.
       </div>
-      <form th:if="${!#lists.isEmpty(programs) and !#lists.isEmpty(academicPeriods)}"
+      <div class="alert alert-info" role="note"
+           th:if="${currentAdmission != null and #lists.isEmpty(academicPeriods)}">
+        An administrator must activate an association between this Admission's program and an academic period.
+      </div>
+      <form th:if="${currentAdmission != null and !#lists.isEmpty(academicPeriods)}"
             th:action="@{/students/{id}/enrollments(id=${studentId})}"
             th:object="${enrollmentForm}" method="post">
         <div class="row g-3">
-          <div class="col-12 col-md-6">
-            <label for="programId" class="form-label">Program</label>
-            <select id="programId" th:field="*{programId}" class="form-select" required
-                    th:classappend="${#fields.hasErrors('programId')} ? ' is-invalid'">
-              <option value="">Select a program</option>
-              <option th:each="program : ${programs}" th:value="${program.id}"
-                      th:text="${program.code + ' — ' + program.name}"></option>
-            </select>
-            <div class="invalid-feedback" th:if="${#fields.hasErrors('programId')}"
-                 th:errors="*{programId}"></div>
-          </div>
-          <div class="col-12 col-md-6">
+          <div class="col-12 col-md-8">
             <label for="academicPeriodId" class="form-label">Academic period</label>
             <select id="academicPeriodId" th:field="*{academicPeriodId}"
                     class="form-select" required
