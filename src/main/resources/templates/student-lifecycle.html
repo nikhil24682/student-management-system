@@ -31,7 +31,8 @@
           <label for="reviewStatus" class="form-label">Verified status</label>
           <select id="reviewStatus" th:field="*{statusCode}" class="form-select" required>
             <option value="">Select verified status</option>
-            <option th:each="status : ${activeStatuses}" th:value="${status.code}"
+            <option th:each="status : ${activeStatuses}" th:if="${status.code != 'COMPLETED'}"
+                    th:value="${status.code}"
                     th:text="${status.name}"></option>
           </select>
         </div>

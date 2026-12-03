@@ -107,6 +107,16 @@ Technical choices requiring confirmation:
 - Owner: Project owner.
 - Affected documents/modules: Part 4 of the student lifecycle plan, `CourseTransferService`, transfer controller/forms, Admission and Enrollment entities, V5 migration, and workflow verification.
 
+### D-022 — Student completion is automatic-only and deferred
+- Status: Approved by the project owner in conversation.
+- Date: 2026-12-03
+- Context: The built-in student status `COMPLETED` was seeded as an automatic transition even though no curriculum or academic-period completion criteria exist yet.
+- Decision: Keep `COMPLETED` as a reserved built-in student status, but do not expose or allow `ACTIVE → COMPLETED` as a manual transition. Neither ADMIN nor REGISTRAR may manually mark a student completed or request that transition for approval. No manual-transition permission or reason policy applies at this stage. Enrollment `ACTIVE → COMPLETED` remains independently permitted. Student completion will be implemented automatically in a future phase after the curriculum and required academic-period foundation exists.
+- Rationale: Student completion must reflect academic requirements, not an arbitrary status change; enrollment completion is a separate status.
+- Consequences: Do not seed an executable student transition to `COMPLETED`; omit it from student lifecycle controls and reject attempts to set it through legacy status review. Retain the built-in status definition. Do not remove the enrollment completion transition.
+- Owner: Project owner.
+- Affected documents/modules: Part 4 plan, V5 student transition seed data, student lifecycle service and UI, enrollment transition rules, and future curriculum/academic-period completion work.
+
 ## 4. Decision status template
 
 ```markdown

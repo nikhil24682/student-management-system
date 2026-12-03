@@ -55,8 +55,7 @@ VALUES
     ('ACTIVE', 'DISCONTINUED', b'1', 'REQUEST', b'1', b'1'),
     ('INACTIVE', 'ACTIVE', b'0', 'DIRECT', b'1', b'1'),
     ('WITHDRAWN', 'ACTIVE', b'1', 'REQUEST', b'1', b'1'),
-    ('DISCONTINUED', 'ACTIVE', b'1', 'REQUEST', b'1', b'1'),
-    ('ACTIVE', 'COMPLETED', b'0', 'AUTOMATIC', b'1', b'1');
+    ('DISCONTINUED', 'ACTIVE', b'1', 'REQUEST', b'1', b'1');
 
 CREATE TABLE enrollment_status_definitions (
     code VARCHAR(24) NOT NULL,

@@ -13,4 +13,6 @@ public interface ProgramRepository extends JpaRepository<Program, Integer> {
     List<Program> findAllByOrderByNameAsc();
 
     List<Program> findByActiveTrueOrderByNameAsc();
+
+    List<Program> findByActiveTrueAndBranchCodeIsNotNullOrderByNameAsc();
 }

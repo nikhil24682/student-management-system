@@ -183,7 +183,7 @@ public class LifecycleTransitionService {
                     effectiveAt, actor, reason, "SCHEDULED", "SCHEDULED", now);
         }
         applyEnrollmentTransition(enrollment, targetStatusCode, reason, "DIRECT",
-                effectiveAt, actor, null, null, null);
+                effectiveAt, actor, null, null, null, null);
         return new LifecycleTransitionResult("EXECUTED", null);
     }
 
@@ -287,6 +287,10 @@ public class LifecycleTransitionService {
     @Transactional
     public void reviewStudentStatus(Integer studentId, String statusCode, String submittedReason) {
         currentActor.requireAdminOrRegistrar();
+        if (statusCode == null || "COMPLETED".equals(statusCode)) {
+            throw new LifecycleConflictException(
+                    "Student completion is reserved for the future automatic-completion feature.");
+        }
         User actor = currentActor.requireUser();
         Student student = studentRepository.findByIdForUpdate(studentId)
                 .orElseThrow(() -> new StudentNotFoundException(studentId));

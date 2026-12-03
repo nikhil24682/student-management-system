@@ -50,7 +50,8 @@
               <select id="fromStatusCode" th:field="*{fromStatusCode}"
                       class="form-select" required>
                 <option value="">Select current status</option>
-                <option th:each="status : ${statuses}" th:value="${status.code}"
+                <option th:each="status : ${statuses}" th:if="${status.code != 'COMPLETED'}"
+                        th:value="${status.code}"
                         th:text="${status.name + (status.active ? '' : ' (inactive)')}"></option>
               </select>
             </div>
@@ -59,7 +60,8 @@
               <select id="toStatusCode" th:field="*{toStatusCode}"
                       class="form-select" required>
                 <option value="">Select destination status</option>
-                <option th:each="status : ${statuses}" th:if="${status.active}"
+                <option th:each="status : ${statuses}"
+                        th:if="${status.active and status.code != 'COMPLETED'}"
                         th:value="${status.code}" th:text="${status.name}"></option>
               </select>
             </div>

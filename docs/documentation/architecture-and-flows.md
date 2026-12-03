@@ -1,6 +1,6 @@
 # Application architecture and flows
 
-**Status:** current implementation plus clearly marked Part 4 work in progress. V5 has not been applied and the new lifecycle workflows have not been verified. The future modular platform and feature proposals are in [`../planning/`](../planning/).
+**Status:** current implementation plus clearly marked Part 4 work in progress. Java 17 compilation and V1–V5 fresh-schema startup/schema validation passed on disposable MySQL; lifecycle workflows remain functionally unverified, and V5 has not been applied to the local Compose or a deployment database. The future modular platform and feature proposals are in [`../planning/`](../planning/).
 
 ## Deployment and runtime topology
 
@@ -171,8 +171,8 @@ ADMIN manages catalogs and user accounts. The account UI creates only USER or RE
 
 - Initial student creation creates a separate Admission record; a COMPLETED student can receive a new Admission without overwriting the original profile admission date or student number.
 - A transfer requires explicit selection of at least one destination academic period. The service validates the destination Program, every active Program–period association, and enrollment conflicts before making changes. It then withdraws applicable source enrollments, creates the selected destination enrollments, updates the current Admission's Program, and records transfer/enrollment history in one transaction. Failure rolls back the transaction.
-- Student and enrollment status changes are explicit operations rather than generic profile edits. The working tree adds rule-driven changes, approval requests, scheduling, audit events, history, and manual review for unresolved legacy statuses.
-- Archive/restore is not implemented. The exact built-in status/transition seeds in V5 have not been confirmed against approved policy. V5 has not been applied, and these workflows are not compiled or schema-validated yet. See [the lifecycle plan](../planning/student-lifecycle-implementation-plan.md) and [decision log](../planning/student_management_future_plan/13-decisions-and-open-questions.md).
+- Student and enrollment status changes are explicit operations rather than generic profile edits. The working tree adds rule-driven changes, approval requests, scheduling, audit events, history, and manual review for unresolved legacy statuses. Student `COMPLETED` remains a reserved status and cannot be assigned manually; completion awaits a future curriculum/academic-period foundation. Enrollment completion remains independent (D-022).
+- Archive/restore is not implemented. D-022 excludes manual student completion while retaining enrollment completion; the remaining built-in status-transition seeds still need cross-checking against approved policy before V5 is used on a real target. Compilation and disposable fresh-schema migration/schema validation passed; workflow and legacy-data upgrade behavior remain unverified. See [the lifecycle plan](../planning/student-lifecycle-implementation-plan.md) and [decision log](../planning/student_management_future_plan/13-decisions-and-open-questions.md).
 
 ## Main interfaces and security boundary
 

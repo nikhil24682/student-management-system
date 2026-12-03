@@ -1,6 +1,6 @@
 # Database structure
 
-**Status:** the table descriptions and local Compose verification below cover V1–V4. A V5 lifecycle migration and matching entity/service work are in progress in the working tree; V5 has not been applied or schema-validated and its built-in transition seeds are awaiting decision confirmation. This document does not assert the contents of every deployed database.
+**Status:** the table descriptions and local Compose verification below cover V1–V4. The in-progress V5 lifecycle migration has been applied to a disposable MySQL 8.4 database and passed Hibernate schema validation; it has not been applied to the local Compose or a deployment database. D-022 confirms that V5 must not seed a manual student `ACTIVE → COMPLETED` transition; the other built-in transition seeds still require cross-checking against the approved rules. This document does not assert the contents of every deployed database.
 
 ## Schema and relationship diagram
 
@@ -177,9 +177,9 @@ The current local Compose database runs MySQL 8.4 with V1–V4 applied and Hiber
 
 The draft [`V5__student_lifecycle_and_admissions.sql`](../../src/main/resources/db/migration/V5__student_lifecycle_and_admissions.sql) adds separate Admission records and number sequences; Program branch codes and Program–academic-period associations; student and enrollment lifecycle status definitions/rules; nullable legacy-status preservation; lifecycle action, event, and history tables; course-transfer history; and manual-review records. It also replaces V3's all-history enrollment uniqueness with a generated-column constraint that prevents multiple `ACTIVE`, `ON_HOLD`, or `COMPLETED` enrollments for one student/period while allowing non-blocking history.
 
-V5 maps only exact legacy `Active` and `Inactive` student values. Other legacy student and all legacy enrollment statuses remain unresolved for explicit review; no Admission, lifecycle history, or enrollment status is fabricated for existing rows. The migration has not been applied. Its built-in state-transition values are provisional until confirmed against the approved decision record; do not apply V5 before that confirmation and normal backup/recovery checks.
+V5 maps only exact legacy `Active` and `Inactive` student values. Other legacy student and all legacy enrollment statuses remain unresolved for explicit review; no Admission, lifecycle history, or enrollment status is fabricated for existing rows. Student `COMPLETED` remains a reserved status but has no manually executable student transition; enrollment `ACTIVE → COMPLETED` remains seeded independently, per [D-022](../planning/student_management_future_plan/13-decisions-and-open-questions.md). A fresh-schema Flyway run through V5 and Hibernate validation passed on a disposable database. Cross-check the remaining built-in state-transition values against the approved decision record before applying V5 to a real target, and follow normal backup/recovery checks.
 
-The working tree also contains entity, repository, service, controller, and Thymeleaf changes for admissions/re-admissions, explicit-period transfers, lifecycle history, transition approvals/scheduling, and legacy status review. This work has not been compiled or validated against V5.
+The working tree also contains entity, repository, service, controller, and Thymeleaf changes for admissions/re-admissions, explicit-period transfers, lifecycle history, transition approvals/scheduling, and legacy status review. Java 17 compilation and fresh-schema startup/schema validation passed. Workflow behavior and legacy-data upgrade behavior have not been verified.
 
 ## Planned, not present
 

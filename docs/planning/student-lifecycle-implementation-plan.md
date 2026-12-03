@@ -41,10 +41,11 @@ The existing student and account records are valuable data. Preserve current wor
 
 ## Part 4 progress
 
-- **Implementation in progress; not verified or ready to apply.** The working tree adds V5 and initial admission/readmission, program transfer, enrollment status, lifecycle transition/history, approval, scheduling, and legacy status-review workflows.
+- **Implementation in progress; compile and fresh-schema startup verification passed.** The working tree adds V5 and initial admission/readmission, program transfer, enrollment status, lifecycle transition/history, approval, scheduling, and legacy status-review workflows.
 - Profile creation now requires an active admission program and a Registrar-entered branch code for the student number. Admissions receive a separate generated number. Transfers require explicit destination periods and are implemented as one transaction; see approved decision D-021.
-- The V5 migration has not been applied. In particular, its built-in student/enrollment status-transition seeds must not be treated as approved until the exact state and transition rules are confirmed in [the decision log](./student_management_future_plan/13-decisions-and-open-questions.md).
-- Archive/restore behavior and retention rules remain unresolved and are not implemented. Comprehensive regression tests, including the deferred Part 0 regression work, remain assigned to final stabilization; implementation verification (compile, migration/schema validation, and focused workflow checks) is still required before Part 4 can be called complete.
+- Java 17 compilation and startup with Flyway V1–V5 plus Hibernate schema validation passed against a disposable MySQL 8.4 database. V5 has not been applied to the local Compose or any deployment database.
+- The project owner confirmed in D-022 that student `COMPLETED` is reserved for future automatic completion and cannot be manually assigned; enrollment `ACTIVE → COMPLETED` remains permitted. The student transition seed and legacy-review UI/service now enforce this boundary.
+- Other built-in transition seeds still need cross-checking against the approved rules before V5 is used on a real target. Archive/restore behavior and retention rules remain unresolved and are not implemented. Comprehensive regression tests, including the deferred Part 0 regression work, remain assigned to final stabilization; workflow behavior still needs verification before Part 4 can be called complete.
 
 ## Product boundary
 
